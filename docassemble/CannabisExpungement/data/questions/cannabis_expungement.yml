@@ -14,7 +14,6 @@ include:
 ---
 objects:
   - users: ALPeopleList.using(object_type=ALIndividual, there_are_any=True)
-  - filing_location: ALAddress
   - convictions: ALPeopleList.using(object_type=ALIndividual, complete_attribute='complete', there_are_any=True)
   - convictions[i].alternate_name: ALIndividual
   - states_attorney_address: ALAddress
@@ -35,7 +34,6 @@ code: |
 sections:
   - section_intro: Start
   - section_conviction: Conviction info
-  - section_filing: Filing
   - section_about_you: About you
   - section_download: Download  
 ---
@@ -57,18 +55,13 @@ code: |
   users[0].name.first 
   users[0].birthdate
   set_progress(20)
-  filing_location.county
+  filing_county
 
   alternate_name_list_starts_false
   convictions_intro
   convictions.gather()
   
   set_progress(60)
-  
-  
-  nav.set_section('section_filing')
-  if fee_waiver_check == True:
-    fee_waiver_info
   
   nav.set_section('section_about_you')
   users[0].birthdate
@@ -79,6 +72,7 @@ code: |
   users[0].has_email_address
   
   e_signature
+  next_steps
   
   nav.set_section('section_download')
   filter_out_those_convictions
@@ -86,9 +80,9 @@ code: |
   set_progress(100)
   list_those_names
   #counting_is_fun
-  more_than_one_conviction
   forms_assembling
   refresh_bundles
+  qualified_count_check
   snapshot_forms
   get_docs_screen
 ---
@@ -107,19 +101,12 @@ code: |
 
   stuff_to_snapshot['downloaded_forms'] = showifdef('forms_assembling')
   
-  stuff_to_snapshot['more_than_one_conviction'] = showifdef('more_than_one_conviction') 
+  stuff_to_snapshot['total_eligible_convictions'] = showifdef('qualified_count_check') 
   
   store_variables_snapshot(
   	data=stuff_to_snapshot, persistent=True
   	)
   snapshot_interview_state = True
----
-reconsider: True
-code: |
-  if convictions.number_gathered() > 1:
-    more_than_one_conviction = True
-  else:
-    more_than_one_conviction = False
 ---
 code: |
   snapshot_interview_state
@@ -142,7 +129,7 @@ code: |
   elif convictions[i].same_case_check == True:
     convictions[i].same_case_dq
 
-  #The path splits here, but is mostly the same. If probation_check is true, there is an extra qualification question to ask. AFter that question, this path is the same as the other path. So why are they separated for so long? Well, this code block uses elif conditions so the "_dq" flags can be continue button fields instead of kickout screens. There is probably a more elegant way to handle it, but this does at least work.
+  #The path splits here, but is mostly the same. If probation_check is true, there is an extra qualification question to ask. After that question, this path is the same as the other path. So why are they separated for so long? Well, this code block uses elif conditions so the "_dq" flags can be continue button fields instead of kickout screens. There is probably a more elegant way to handle it, but this does at least work.
   elif convictions[i].probation_check == True:
     if convictions[i].probation_complete == True:
       convictions[i].probation_dq
@@ -159,7 +146,7 @@ code: |
       convictions[i].case_number 
       convictions[i].arrest_date
 
-  #Per the above comment, this is the other path branch that is largely the same as the first, it just has on  e fewer qualification question to ask. Any change made to the gather loop's interview path may need to be made twice as a result. My apologies. Maybe I will smooth this out.
+  #Per the above comment, this is the other path branch that is largely the same as the first, it just has one fewer qualification question to ask. Any change made to the gather loop's interview path may need to be made twice as a result. My apologies. Maybe I will smooth this out.
   elif convictions[i].sentence_check == True:
     convictions[i].sentence_dq
 
@@ -172,7 +159,7 @@ code: |
     convictions[i].case_number 
     
 
-  #This seciton of the gather code block deals with alternate names. Currently, due to template space, the program only allows for six alternate names.
+  #This section of the gather code block deals with alternate names. Currently, due to template space, the program only allows for six alternate names.
   if i < 6:
     #This section for when i is less than 6 exists so the program can run less code when there is no possibility the user has maxed out the alternate name list. If there were no limit to the amount of alternate names, this whole section would be little more than the next 3 lines.
     if convictions[i].qualified == True:
@@ -268,7 +255,7 @@ code: |
   else:
     convictions[i].qualified = True
 ---
-#This is known as a list comprehension. It creates a list that is just every item in another list that meets a given condition. qualifed_convictions is created here; it has the same contents as the convictions list except it does not include convictions that cannot be expunged. The qualified_convictions list is used in the template. reconsider must be set to True to ensure that the qualified_convictions list will be updated if the convictions list is changed. filter_out_those_convictions is just a variable used to activate this code block.
+#This is known as a list comprehension. It creates a list that is just every item in another list that meets a given condition. qualified_convictions is created here; it has the same contents as the convictions list except it does not include convictions that cannot be expunged. The qualified_convictions list is used in the template. reconsider must be set to True to ensure that the qualified_convictions list will be updated if the convictions list is changed. filter_out_those_convictions is just a variable used to activate this code block.
 reconsider: True
 code: |
   qualified_convictions = [conviction for conviction in convictions if conviction.qualified == True]
@@ -392,11 +379,26 @@ continue button field: eligibility
 question: |
   Eligibility
 subquestion: |
-  Not all cannabis convictions can be vacated and expunged using these forms. Only misdemeanor and Class 4 felony convictions for Sections 4 (possession) and 5 (delivery) of the [**Cannabis Control Act**](https://www.ilga.gov/legislation/ilcs/ilcs3.asp?ActID=1937&ChapterID=53) are eligible.
-  
-   ${collapse_template(which_convictions_qualify)}
+  The [**Cannabis Regulation & Tax Act**](https://www.ilga.gov/Legislation/ILCS/Articles?ActID=3992&ChapterID=35&Chapter=PUBLIC%20HEALTH&MajorTopic=HEALTH%20AND%20SAFETY) allows you to ask the court to vacate and expunge eligible convictions. A conviction is when you are found guilty and given time in jail or prison, a conditional discharge, probation, or a fine.
 
-  For any other cannabis-related convictions, you may be able to use the [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976).
+  A conviction can be expunged with this program if:
+
+  * The conviction was a misdemeanor or a Class 4 felony,
+  * The conviction was under Section 4 (possession) or Section 5 (delivery) of the [**Cannabis Control Act**](https://www.ilga.gov/legislation/ilcs/ilcs3.asp?ActID=1937&ChapterID=53),
+  * The conviction was before June 25, 2019, and
+  * You were convicted in Illinois.
+
+  ${collapse_template(which_convictions_qualify)}
+  
+  You cannot use this program for:
+  
+  * Convictions that did not involve cannabis,
+  * Arrests that did not end in a conviction, 
+  * Class 3, Class 2, Class 1, or Class X cannabis convictions, and
+  * Cases from another state or from federal court.
+  
+  You may be able to expunge other criminal records with ILAO's [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976).
+  
 ---
 template: which_convictions_qualify
 subject: |
@@ -413,19 +415,16 @@ content: |
 id: more eligibility
 continue button field: more_eligibility
 question: |
-  About other convictions
+  About other cases
 subquestion: |
-  If you have been convicted of Trafficking (Section 5.1) or Delivery of Cannabis on School Grounds (Section 5.2) you are not eligible to vacate and expunge those records.
-
-  However, they may be eligible for expungement using the regular petition process.
-  
   You **can not** use this program to expunge the records of a case where:
   
   * You were found not guilty,
   * The case was dismissed,
-  * You were arrested but were never changed with a crime,
-  * You were pardoned by the governor, or
-  * The court reversed your conviction.
+  * You were arrested but were never charged with a crime,
+  * You were pardoned by the Governor,
+  * The court reversed or vacated your conviction, or
+  * The Prisoner Review Board granted you eligibility to erase your conviction from your record.
 
   Use the [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976) for those records.
 ---
@@ -437,7 +436,7 @@ subquestion: |
   
   ${collapse_template(multiple_counties)}
 fields:
-  - County: filing_location.county
+  - County: filing_county
     code: |
       il_county_list
 ---
@@ -471,14 +470,15 @@ content: |
   * If it was a felony, the number under Class refers to the class of felony.
   * If it was a misdemeanor, the Class of the offense does not matter for this question.
   
-  [FILE ClassAndType.png]
+  [FILE ClassAndType.png, 100%, An example of a court record and a RAP sheet. The court record has a letter F which means the conviction was a felony. Both the disposition and the RAP sheet have the number 4 which means the felony was a Class 4 felony.]
 ---
+#"An example of a court disposition and a RAP sheet. The disposition has a letter F, which means the conviction was a felony. Both the disposition and the RAP sheet have the number 4, which means the felony was a Class 4 felony."
 id: invalid type disqualification
 continue button field: convictions[i].invalid_type_dq
 question: |
-  ${convictions[i].date} conviction cannot be expunged with this program
+  The ${convictions[i].date} conviction cannot be expunged with this program
 subquestion: |
-  Only misdemeanor cannabis offenses and class 4 felony cannabis offenses can be expunged with this program. You may be able to expunge other offenses using ILAO's [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976).
+  Only misdemeanor cannabis offenses and Class 4 felony cannabis offenses can be expunged with this program. You may be able to expunge other offenses using ILAO's [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976).
   
   You can talk with a lawyer to discuss your options. Use **[Get Legal Help](https://www.illinoislegalaid.org/get-legal-help)** to find free or low-cost legal services in your area.
   
@@ -537,7 +537,7 @@ fields:
 id: same case multiple convictions disqualification
 continue button field: convictions[i].same_case_dq
 question: |
-  ${convictions[i].date} conviction cannot be expunged with this program
+  The ${convictions[i].date} conviction cannot be expunged with this program
 subquestion: |
   Since you were convicted in the same case on a separate count that is not eligible to be vacated, the court will not vacate and expunge this conviction.
   
@@ -581,7 +581,7 @@ fields:
 #The wording of this question seems off? This is how it was phrased in A2J, but shouldn't it be "conditions of your release" or something similar?
 id: conditions check
 question: |
-  Have you completed the sentence for your ${convictions[i].date} conviction?
+  Have you completed all the conditions for your ${convictions[i].date} conviction?
 subquestion: |
   Some sentences of probation or conditional discharge may require you to complete additional conditions before your sentence is discharged. This could include a sentence of parole or Mandatory Supervised Release (MSR) as well.
 
@@ -592,12 +592,12 @@ fields:
   - no label: convictions[i].conditions_check
     datatype: yesnoradio
 ---
-#The following kickouts all occurr within the gather loop for the convictions. It seems like poor design to have the kickout event recur like that. Is there a way to add a button that just restarts the iteration?
+#The following kickouts all occur within the gather loop for the convictions. It seems like poor design to have the kickout event recur like that. Is there a way to add a button that just restarts the iteration?
 ---
 id: conditions disqualification
 continue button field: convictions[i].conditions_dq
 question: |
-  ${convictions[i].date} conviction cannot be expunged with this program
+  The ${convictions[i].date} conviction cannot be expunged with this program
 subquestion: |
   A conviction cannot be expunged if you have not completed all conditions for it.
   
@@ -614,7 +614,7 @@ subquestion: |
 id: active sentence disqualfication
 continue button field: convictions[i].sentence_dq
 question: |
-  ${convictions[i].date} conviction cannot be expunged with this program
+  The ${convictions[i].date} conviction cannot be expunged with this program
 subquestion: |
   A conviction cannot be expunged if you are still serving your sentence for it.
   
@@ -633,7 +633,7 @@ continue button field: convictions[i].probation_dq
 question: |
   The ${convictions[i].date} conviction is not eligible to be expunged.
 subquestion: |
-  If you successfully completed your Court Supervision or Qualified probation, the conviction is not eligible for a motion to vacate and expunge. However, it is eligible for expungement using the regular [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976).
+  If you successfully completed your Court Supervision or Qualified Probation, the conviction is not eligible for a motion to vacate and expunge. However, it is eligible for expungement using the regular [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976).
   
   You can talk with a lawyer to discuss your options. Use **[Get Legal Help](https://www.illinoislegalaid.org/get-legal-help)** to find free or low-cost legal services in your area.
   
@@ -645,7 +645,7 @@ subquestion: |
   Click **Back** if you made a mistake. Click **Next** if you would like to expunge another conviction or expunge the convictions you have already entered.
   % endif
 ---
-id: conviction eligibile
+id: conviction eligible
 continue button field: convictions[i].conviction_eligible
 question: |
   Good news!
@@ -659,7 +659,7 @@ id: conviction case number
 question: |
   What is the court case number of your ${convictions[i].date} conviction?
 subquestion: |
-  % if end_in_county(filing_location.county).lower() == "cook county":
+  % if end_in_county(filing_county).lower() == "cook county":
   If there is a municipal case number, you should enter that as well. Not all cases will have a municipal case number.
   
   % if convictions[i].type == "felony":
@@ -674,7 +674,7 @@ fields:
   - Case number: convictions[i].case_number
     maxlength: 20
   - Municipal number: convictions[i].municipal_number
-    show if: end_in_county(filing_location.county).lower() == "cook county"
+    show if: end_in_county(filing_county).lower() == "cook county"
     maxlength: 20
     help: |
       Not all cases have a municipal number.
@@ -685,12 +685,12 @@ subject: |
   **Where can I find this?**
 content: |
   The case number may be found on your RAP sheet, ISP report, or court records.
-  % if end_in_county(filing_location.county).lower() == "cook county":
+  % if end_in_county(filing_county).lower() == "cook county":
   
   The Municipal case number ("muni #") is not always listed on the RAP sheet or ISP report, but it will be in the court records. Some cases do not have municipal numbers. The court disposition for the felony case might show the municipal number as the “related case.” Ask the Circuit Clerk how to find this information or use **[Get Legal Help](https://www.illinoislegalaid.org/get-legal-help)** to find a lawyer.  
   % endif
   
-  [FILE CaseNumber.png]
+  [FILE CaseNumber.png, 100%, An example of a court record and a RAP sheet. The court record has a case number near the top next to the caption. The RAP sheet has a case number near the bottom next to arresting agency name.]
 ---
 id: arrest info
 question: |
@@ -721,12 +721,12 @@ subject: |
 content: |
   This can be found on your RAP sheet.
   
-  [FILE ArrestingAgency.png]
+  [FILE ArrestingAgency.png, 100%, An example of a RAP sheet. The RAP sheet has the name of the arresting agency above the arrest charges.]
 ---
 id: juvenile arrest dq
 continue button field: convictions[i].juvenile_arrest_dq
 question: |
-  ${convictions[i].date} conviction cannot be expunged with this program
+  The ${convictions[i].date} conviction cannot be expunged with this program
 subquestion: |
   You entered an arrest date from before you were 17 years old. This program cannot expunge juvenile arrests or juvenile court records. You can use ILAO's [**Expunge juvenile records Easy Form**](https://www.illinoislegalaid.org/node/30856) to expunge juvenile records.
   
@@ -832,6 +832,8 @@ validation code:
   too_many_names_flag = True
 ---
 #Since convictions is an ALPeopleList each item needs name.first defined. I set name.first to the date for use in "So far you have entered convictions from these dates."
+depends on:
+  - convictions[i].date
 code: |
   convictions[i].name.first = word(convictions[i].date)
 ---
@@ -839,10 +841,14 @@ id: any other convictions
 question: |
   Is there another conviction you want to include in your motion?
 subquestion: |
-  You can only include convictions that happened in ${end_in_county(filing_location.county)}. If you want to expunge convictions that happened in another county, you will have to go through this program again.
+  You can only include convictions that happened in ${end_in_county(filing_county)}. If you want to expunge convictions that happened in another county, you will have to go through this program again.
   
-   % if i > 0:
-  So far you have entered information for convictions on these dates: ${comma_and_list(convictions.complete_elements().full_names())}.
+   % if convictions.number_gathered() > 0:
+  So far you have entered information for convictions on these dates: 
+  
+  % for conviction in convictions:
+  * ${conviction.name.first}
+  % endfor
   % endif
 fields:
   - no label: convictions.there_is_another
@@ -853,19 +859,19 @@ fields:
 #question: |
 #  Providing notice
 #subquestion: |
-#  You must tell the State's Attorney in ${end_in_county(filing_location.county)} about your *Motion* and your court hearing. This is done by a form called a *Notice of Motion to Vacate & Expunge Eligible Cannabis Convictions*.
+#  You must tell the State's Attorney in ${end_in_county(filing_county)} about your *Motion* and your court hearing. This is done by a form called a *Notice of Motion to Vacate & Expunge Eligible Cannabis Convictions*.
 #
 #  The next questions will help fill out this *Notice*.
 #
 #  The court clerk will deliver a copy of your *Motion* and the *Notice* to the State's Attorney.
 ---
 #Will need to add information for how to find this info, at least for the most populous counties.
-#Removed this text from subquestion: ${end_in_county(filing_location.county)}'s State's Attorney may be listed in this [**Directory of State's Attorneys**](https://www.ilsaap.org/pdfs/saodirectory.pdf).
+#Removed this text from subquestion: ${end_in_county(filing_county)}'s State's Attorney may be listed in this [**Directory of State's Attorneys**](https://www.ilsaap.org/pdfs/saodirectory.pdf).
 #id: states attorney address
 #question: |
-#  What is the address of ${end_in_county(filing_location.county)}'s state's attorney?
+#  What is the address of ${end_in_county(filing_county)}'s state's attorney?
 #subquestion: | 
-#  You should be able to find this address on the Internet. You can click [**Illinois ${end_in_county(filing_location.county)} State's Attorney address**](https://www.google.com/search?q=${filing_location.county}+county+illinois+state%27s+attorney%27s+office) to search for it using Google.
+#  You should be able to find this address on the Internet. You can click [**Illinois ${end_in_county(filing_county)} State's Attorney address**](https://www.google.com/search?q=${filing_county}+county+illinois+state%27s+attorney%27s+office) to search for it using Google.
 #  
 #  If you do not know this now, you can add it to your forms later. You will need to add the State's Attorney's address before you file your forms.
 #fields:
@@ -895,25 +901,57 @@ fields:
 #      is: True
 #    maxlength: 20
 ---
-id: fee waiver check
-question: |
-  Do you want to ask the court clerk to waive your fees?
-subquestion: |
-  Courts often ask that you pay money when you file forms. However, you have the option to request that the court not make you pay fees. You can use ILAO's [**Fee waiver Easy Form**](https://www.illinoislegalaid.org/node/30831) to fill out your fee waiver request.
-  
-  If you click **Yes**, you will have to include a fee waiver request with your cannabis expungement forms. 
-fields:
-  - no label: fee_waiver_check
-    datatype: yesnoradio
+#Add this to a whats next page if one is added.
+#id: fee waiver info
+#continue button field: fee_waiver_info
+#question: |
+#  Fee waiver
+#subquestion: |
+#  You can use ILAO's [**Fee waiver Easy Form**](https://www.illinoislegalaid.org/node/30831) to fill out your fee waiver request.
+#  
+#  You should include your request for fee waiver with your cannabis expungement forms when you file them with the court.
 ---
-id: fee waiver info
-continue button field: fee_waiver_info
+id: e-signature
 question: |
-  Fee waiver
+  Do you want to add your e-signature to your forms?
+subquestion: |  
+  This program can put "**/s/ ${users[0].name_full()}**" where you would sign your name. The court will accept this as your signature.
+
+  If you do not add your **{e-signature}** now, you must sign your paper forms before you file them.
+
+  <div class="alert alert-info ilao-info" role="alert">
+    <h6 class="alert-heading">What it means to sign your forms</h6>
+    <p>By signing the <i>Motion To Vacate & Expunge Eligible Cannabis Convictions</i>, you are certifying that:</p>
+    <p><ul>
+      <li>You read the documents,</li>
+      <li>You have been informed and believe they are true and correct, and</li>
+      <li>You are not filing them to cause delay or for another bad reason.</li>
+    </ul></p>
+  <p>See the <a href="https://ilcourtsaudio.blob.core.windows.net/antilles-resources/resources/9ce1fce9-895f-463e-b87d-f9b7631f8fde/Rule%20137.pdf"><b>Illinois Supreme Court Rule 137</b></a> for more information.</p>
+  </div>
+fields:
+  - "Add e-signature?": e_signature
+    datatype: yesnoradio
+terms:
+  - "e-signature": |
+      An e-signature is an electronic signature. It is a digital version of a signature that has the same effect as a hand-written signature.
+---
+id: next steps
+continue button field: next_steps
+question: |
+  Next steps
 subquestion: |
-  You can use ILAO's [**Fee waiver Easy Form**](https://www.illinoislegalaid.org/node/30831) to fill out your fee waiver request.
+  After you download your forms, you must file them with the court. This program **does not file** your forms for you. To learn about the filing process, see ILAO's [**During the expungement or sealing court process FAQ**](https://www.illinoislegalaid.org/node/185996).
+
+   There may be fees to get records from police departments, certified dispositions, or court filing fees. There also may be an Illinois State Police processing fee to process your expungement or sealing court order. The Circuit Clerk collects this fee with the filing fee.
+
+  **Note:** If you cannot afford the Circuit Clerk filing fee or the Illinois State Police processing fee, you can ask the court to waive those fees. You can use ILAO's [**Fee waiver Easy Form**](https://www.illinoislegalaid.org/node/30831) to make forms to ask the court to file for free or at a reduced cost. You should include your request for fee waiver with your cannabis expungement forms when you file them with the court.
+
+  After you file your forms and get a court date, you may need to go to court for a court date in front of a judge. Some counties schedule a court date right away, but others will only schedule a court date if there is an objection to your *Motion*.
   
-  You should include your request for fee waiver with your cannabis expungement forms when you file them with the court.
+  Finally, the court will decide on your *Motion*. To learn about what happens after the court makes its decision, read ILAO's [**After your expungement or sealing case is decided FAQ**](https://www.illinoislegalaid.org/node/186001).
+  
+  You can read the instructions you can download on an upcoming screen to learn more about what's next and how to get additional help.
 ---
 id: user birthdate
 question: |
@@ -1018,7 +1056,7 @@ fields:
       This email address will appear on your court forms. Be sure to check 
       this email daily, otherwise you may miss important information about 
       your case.
-    show if: x.has_email_address      
+    show if: users[0].has_email_address      
   - Email address: users[0].email    
     datatype: email
     show if: 
@@ -1027,7 +1065,7 @@ fields:
 validation code: |
   if (not showifdef('users[0].phone_number') and \
       (users[0].has_email_address == False)):
-    validation_error(word("You need to provide at least one contact method."), field="users[0].other_contact_method")
+    validation_error(word("You need to provide at least one contact method."), field="users[0].phone_number")
 ---
 template: contact_info_help
 subject: |
@@ -1058,7 +1096,8 @@ code: |
     if nested_cap < 6:
       if person.qualified == True:
         if person.other_name_check == False:
-          alternate_names_list.append(person.alternate_name)
+          person.alternate_name.name.first
+          alternate_names_list.append(person.alternate_name.name_full())
           nested_cap += 1
   list_those_names = True
 ---
@@ -1136,11 +1175,13 @@ event: get_docs_screen
 question: |
   Download
 subquestion: |
-  Your forms are ready. View and download your forms below. Click **Make changes** to fix any mistakes.
+  Your forms are ready. View and download your forms below. Click **:edit: Make changes** to fix any mistakes.
   
-  The Instructions page has important information. You can read it to find out what to do next.
+  Read the instructions for next steps on how to use the forms and follow up on your *Motion*.
   
   If you have cannabis convictions in another county, you can restart this program to make additional forms for them after downloading these forms.
+
+  This program **does not file** your forms with the court. You will need to do this yourself. Learn about [**e-filing in Illinois**](https://www.illinoiscourts.gov/eservices/information-for-filers-without-lawyers).
   
   ${ action_button_html(url_action('review_answers'), label=':edit: Make changes', color='success', size="md") }
 
@@ -1150,7 +1191,7 @@ subquestion: |
 
   ${ al_user_bundle.send_button_html(show_editable_checkbox=False) }
   
-  **Note:** This program does **not** file your forms. You will need to do this yourself.
+  **Note:** This program **does not file** your forms with the court. Learn about [**e-filing in Illinois**](https://www.illinoiscourts.gov/eservices/information-for-filers-without-lawyers).
 
   Thank you for using ILAO Easy Forms!
 under: |
@@ -1226,10 +1267,10 @@ attachment:
   editable: False
   pdf template file: CXP_Motion_to_Vacate_and_Expunge.pdf
   fields:
-      - "filing_county_without_county": ${filing_location.county.upper()}
+      - "filing_county_without_county": ${capitalize(filing_county)}
       - "user_name": ${users[0].name_full()}
       - "user_name_2": ${users[0].name_full()}
-      - "additional_names": ${alternate_names_list.full_names()}
+      - "additional_names": ${comma_and_list(alternate_names_list)}
       - "new_case_number": ${""}
       - "user_birth": ${users[0].birthdate}
       - "user_race": ${users[0].other_race if users[0].race == "Other" else users[0].race}
@@ -1259,6 +1300,8 @@ attachment:
       - "case_number_23": ${qualified_convictions[22].number_for_form}
       - "case_number_24": ${qualified_convictions[23].number_for_form}
       - "case_number_25": ${qualified_convictions[24].number_for_form}
+      - "over_25_check": ${True if qualified_count_check > 25 else False}
+      - "over_25_text": ${"I have listed additional case numbers on the Additional Cannabis Convictions forms." if qualified_count_check > 25 else ""}
       - "any_misdemeanors": ${any_misdemeanors}
       - "any_felonies": ${any_felonies}
       - "before_june": ${True}
@@ -1300,10 +1343,10 @@ attachment:
   editable: False
   pdf template file: CXP_Order_Granting_or_Denying_Motion.pdf
   fields:
-      - "filing_county_without_county": ${filing_location.county.upper()}
+      - "filing_county_without_county": ${capitalize(filing_county)}
       - "user_name": ${users[0].name_full()}
       - "user_name_2": ${users[0].name_full()}
-      - "additional_names": ${alternate_names_list.full_names()}
+      - "additional_names": ${comma_and_list(alternate_names_list)}
       - "new_case_number": ${""}
       - "user_birth": ${users[0].birthdate}
       - "user_race": ${users[0].other_race if users[0].race == "Other" else users[0].race}
@@ -1341,7 +1384,7 @@ code: |
       case.index_for_order = index
       case.order.enabled = True
       elements_for_order_bundle.append(case.order)
-    if index > 4 and index % 8 == 6:
+    if index == 5 or (index > 5 and (index + 1) % 8 == 6):
       case.index_for_additional = index
       case.additional_convictions.enabled = True
       elements_for_list_bundle.append(case.additional_convictions)
@@ -1358,10 +1401,10 @@ attachment:
   editable: False
   pdf template file: CXP_Additional_Cannabis_Convictions.pdf
   fields:
-      - "filing_county_without_county": ${filing_location.county.upper()}
+      - "filing_county_without_county": ${capitalize(filing_county)}
       - "user_name_1": ${users[0].name_full()}
       - "user_name_2": ${users[0].name_full()}
-      - "additional_names": ${alternate_names_list.full_names()}
+      - "additional_names": ${comma_and_list(alternate_names_list)}
       - "new_case_number": ${""}
       - "user_birth": ${users[0].birthdate}
       - "user_race": ${users[0].other_race if users[0].race == "Other" else users[0].race}
@@ -1417,10 +1460,10 @@ question: |
 subquestion: |
   Edit your answers below.
 review: 
-  - Edit: filing_location.county
+  - Edit: filing_county
     button: |
       **Which county are you filing your motion in?**
-      ${end_in_county(filing_location.county)}
+      ${end_in_county(filing_county)}
   - Edit: convictions.revisit
     button: |
       **Convictions: (Edit to change case numbers, dates, and types)**
@@ -1436,10 +1479,6 @@ review:
   #    % else:
   #    ${states_attorney_address.on_one_line(bare=True)}
   #    % endif
-  - Edit: fee_waiver_check
-    button: |
-      **Do you want to ask the court clerk to waive your fees?**
-      ${word(yesno(fee_waiver_check))}
   - Edit: users[0].name.first
     button: |
       **Your name:**
@@ -1479,6 +1518,8 @@ review:
       ${phone_number_formatted(users[0].phone_number)}
       % elif users[0].phone_number == "" and users[0].has_email_address == True:
       ${users[0].email}
+      % else:
+      None entered
       % endif
   - Edit: e_signature
     button: |
@@ -1571,7 +1612,7 @@ review:
       ${word(yesno(x.sentence_check))}
   - Edit: x.conditions_check
     button: |
-      **Have you completed all conditions of your offense?**
+      **Have you completed all the conditions for your conviction?**
       ${word(yesno(x.conditions_check))}
 ---
 id: convictions review screen
@@ -1582,10 +1623,8 @@ subquestion: |
   ${ convictions.table }
   
  
-  % if qualified_count_check < 36:
   ${ convictions.add_action() } 
   
-  % endif
 ---
 #depends on:
 #  - reconsideration_containment
@@ -1620,10 +1659,10 @@ review:
     button: |
       **Your birthdate:**
       ${users[0].birthdate}
-  - Edit: filing_location.county
+  - Edit: filing_county
     button: |
       **Which county are you filing your motion in?**
-      ${end_in_county(filing_location.county)}
+      ${end_in_county(filing_county)}
   - Edit: convictions.revisit
     button: |
       **Convictions: (Edit to change case numbers, dates, and types)**
@@ -1632,24 +1671,11 @@ review:
         * Conviction date: ${ my_var.date }
       % endfor
 ---
-section: Filing
-id: filing review screen
-event: section_filing
-question: |
-  Filing
-subquestion: |
-  Edit your answers below.
-review:
-  - Edit: fee_waiver_check
-    button: |
-      **Do you want to ask the court clerk to waive your fees?**
-      ${word(yesno(fee_waiver_check))}
----
 section: About you
 id: user review screen
 event: section_about_you
 question: |
-  Filing
+  About you
 subquestion: |
   Edit your answers below.
 review:
@@ -1692,6 +1718,8 @@ review:
       ${phone_number_formatted(users[0].phone_number)}
       % elif users[0].phone_number == "" and users[0].has_email_address == True:
       ${users[0].email}
+      % else:
+      None entered
       % endif
   - Edit: e_signature
     button: |
