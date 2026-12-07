@@ -8,7 +8,6 @@ metadata:
 ---
 include:
   - docassemble.AssemblyLine:assembly_line.yml
-  - docassemble.ALToolbox:phone-number-validation.yml  
   - docassemble.ILAO:ilao-interview-framework.yml
   - docassemble.ILAO:shared-basic-questions.yml
 ---
@@ -79,10 +78,9 @@ code: |
   a_little_more_logic
   set_progress(100)
   list_those_names
-  #counting_is_fun
   forms_assembling
   refresh_bundles
-  qualified_count_check
+  count_qualified
   snapshot_forms
   get_docs_screen
 ---
@@ -101,7 +99,7 @@ code: |
 
   stuff_to_snapshot['downloaded_forms'] = showifdef('forms_assembling')
   
-  stuff_to_snapshot['total_eligible_convictions'] = showifdef('qualified_count_check') 
+  stuff_to_snapshot['total_eligible_convictions'] = showifdef('num_qualified') 
   
   store_variables_snapshot(
   	data=stuff_to_snapshot, persistent=True
@@ -189,8 +187,8 @@ code: |
   #This variable is used to keep track of whether a conviction qualifies for expungement. For reasons discussed in the code block that defines it, this variable is not defined by the gather code block.
   convictions[i].qualified
   #reconsideration_containment = False
-  #counting_is_fun
-  #if qualified_count_check > 1:
+  #count_qualified
+  #if num_qualified > 1:
   #  max_conviction_note
   #  convictions.there_is_another = False
   
@@ -415,9 +413,11 @@ content: |
 id: more eligibility
 continue button field: more_eligibility
 question: |
-  About other cases
+  About cases without convictions
 subquestion: |
-  You **can not** use this program to expunge the records of a case where:
+  You can only use this program for cases that ended in a conviction. If you were arrested but not convicted, you may be able to expunge records of the arrest using ILAO's [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976).
+  
+  You **can not** use this program to expunge the court records of a case where:
   
   * You were found not guilty,
   * The case was dismissed,
@@ -426,7 +426,7 @@ subquestion: |
   * The court reversed or vacated your conviction, or
   * The Prisoner Review Board granted you eligibility to erase your conviction from your record.
 
-  Use the [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976) for those records.
+  To learn more about what records can be expunged or sealed, see ILAO's [**Before filing for expungement or sealing FAQ**](https://www.illinoislegalaid.org/legal-information/expunging-or-sealing-criminal-record-common-questions).
 ---
 id: filing county
 question: |
@@ -578,10 +578,9 @@ fields:
   - no label: convictions[i].sentence_check
     datatype: yesnoradio
 ---
-#The wording of this question seems off? This is how it was phrased in A2J, but shouldn't it be "conditions of your release" or something similar?
 id: conditions check
 question: |
-  Have you completed all the conditions for your ${convictions[i].date} conviction?
+  Have you completed all the conditions of your ${convictions[i].date} conviction?
 subquestion: |
   Some sentences of probation or conditional discharge may require you to complete additional conditions before your sentence is discharged. This could include a sentence of parole or Mandatory Supervised Release (MSR) as well.
 
@@ -592,14 +591,12 @@ fields:
   - no label: convictions[i].conditions_check
     datatype: yesnoradio
 ---
-#The following kickouts all occur within the gather loop for the convictions. It seems like poor design to have the kickout event recur like that. Is there a way to add a button that just restarts the iteration?
----
 id: conditions disqualification
 continue button field: convictions[i].conditions_dq
 question: |
-  The ${convictions[i].date} conviction cannot be expunged with this program
+  ${convictions[i].date} conviction not eligible
 subquestion: |
-  A conviction cannot be expunged if you have not completed all conditions for it.
+  A conviction cannot be expunged if you have not completed all conditions of it.
   
   You can talk with a lawyer to discuss your options. Use **[Get Legal Help](https://www.illinoislegalaid.org/get-legal-help)** to find free or low-cost legal services in your area.
   
@@ -614,7 +611,7 @@ subquestion: |
 id: active sentence disqualfication
 continue button field: convictions[i].sentence_dq
 question: |
-  The ${convictions[i].date} conviction cannot be expunged with this program
+  ${convictions[i].date} conviction not eligible
 subquestion: |
   A conviction cannot be expunged if you are still serving your sentence for it.
   
@@ -631,7 +628,7 @@ subquestion: |
 id: probation kickout
 continue button field: convictions[i].probation_dq
 question: |
-  The ${convictions[i].date} conviction is not eligible to be expunged.
+  ${convictions[i].date} conviction not eligible
 subquestion: |
   If you successfully completed your Court Supervision or Qualified Probation, the conviction is not eligible for a motion to vacate and expunge. However, it is eligible for expungement using the regular [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976).
   
@@ -654,7 +651,6 @@ subquestion: |
 
   **Note:** even though this conviction is eligible to be vacated and expunged, it is still up to the judge to decide.
 ---
-#Where does the municipal case number get used in the LHI verison?
 id: conviction case number
 question: |
   What is the court case number of your ${convictions[i].date} conviction?
@@ -828,7 +824,7 @@ subquestion: |
   These other names will appear on your *Motion*: ${comma_and_list(partial_name_list)}.
     
   If you have been convicted under more names than those you have already listed, you may need to create multiple motions or use **[Get Legal Help](https://www.illinoislegalaid.org/get-legal-help)** to find free or low-cost legal services in your area.
-validation code:
+validation code: |
   too_many_names_flag = True
 ---
 #Since convictions is an ALPeopleList each item needs name.first defined. I set name.first to the date for use in "So far you have entered convictions from these dates."
@@ -842,8 +838,8 @@ question: |
   Is there another conviction you want to include in your motion?
 subquestion: |
   You can only include convictions that happened in ${end_in_county(filing_county)}. If you want to expunge convictions that happened in another county, you will have to go through this program again.
+  % if convictions.number_gathered() > 0:
   
-   % if convictions.number_gathered() > 0:
   So far you have entered information for convictions on these dates: 
   
   % for conviction in convictions:
@@ -943,7 +939,7 @@ question: |
 subquestion: |
   After you download your forms, you must file them with the court. This program **does not file** your forms for you. To learn about the filing process, see ILAO's [**During the expungement or sealing court process FAQ**](https://www.illinoislegalaid.org/node/185996).
 
-   There may be fees to get records from police departments, certified dispositions, or court filing fees. There also may be an Illinois State Police processing fee to process your expungement or sealing court order. The Circuit Clerk collects this fee with the filing fee.
+  You may have to pay a fee to file your forms with the court. There may also be an Illinois State Police processing fee to process your expungement or sealing court order. The Circuit Clerk collects this fee with the filing fee.
 
   **Note:** If you cannot afford the Circuit Clerk filing fee or the Illinois State Police processing fee, you can ask the court to waive those fees. You can use ILAO's [**Fee waiver Easy Form**](https://www.illinoislegalaid.org/node/30831) to make forms to ask the court to file for free or at a reduced cost. You should include your request for fee waiver with your cannabis expungement forms when you file them with the court.
 
@@ -1065,7 +1061,7 @@ fields:
 validation code: |
   if (not showifdef('users[0].phone_number') and \
       (users[0].has_email_address == False)):
-    validation_error(word("You need to provide at least one contact method."), field="users[0].phone_number")
+    validation_error(word("You need to provide at least one contact method."), field="users[0].has_email_address")
 ---
 template: contact_info_help
 subject: |
@@ -1178,8 +1174,6 @@ subquestion: |
   Your forms are ready. View and download your forms below. Click **:edit: Make changes** to fix any mistakes.
   
   Read the instructions for next steps on how to use the forms and follow up on your *Motion*.
-  
-  If you have cannabis convictions in another county, you can restart this program to make additional forms for them after downloading these forms.
 
   This program **does not file** your forms with the court. You will need to do this yourself. Learn about [**e-filing in Illinois**](https://www.illinoiscourts.gov/eservices/information-for-filers-without-lawyers).
   
@@ -1300,8 +1294,8 @@ attachment:
       - "case_number_23": ${qualified_convictions[22].number_for_form}
       - "case_number_24": ${qualified_convictions[23].number_for_form}
       - "case_number_25": ${qualified_convictions[24].number_for_form}
-      - "over_25_check": ${True if qualified_count_check > 25 else False}
-      - "over_25_text": ${"I have listed additional case numbers on the Additional Cannabis Convictions forms." if qualified_count_check > 25 else ""}
+      - "over_25_check": ${True if num_qualified > 25 else False}
+      - "over_25_text": ${"I have listed additional case numbers on the Additional Cannabis Convictions forms." if num_qualified > 25 else ""}
       - "any_misdemeanors": ${any_misdemeanors}
       - "any_felonies": ${any_felonies}
       - "before_june": ${True}
@@ -1326,7 +1320,7 @@ attachment:
       - "arrest_date_three": ${qualified_convictions[2].arrest_date}
       - "arrest_date_four": ${qualified_convictions[3].arrest_date}
       - "arrest_date_five": ${qualified_convictions[4].arrest_date}
-      - "additional_convictions": ${True if qualified_count_check > 5 else False}
+      - "additional_convictions": ${True if num_qualified > 5 else False}
       - "signature_date": ${ today() if e_signature == True else ""}
       - "e_signature": ${ users[0].name_full() if e_signature == True else ""}
       - "user_address": ${ users[0].address.on_one_line(bare=True)}
@@ -1612,7 +1606,7 @@ review:
       ${word(yesno(x.sentence_check))}
   - Edit: x.conditions_check
     button: |
-      **Have you completed all the conditions for your conviction?**
+      **Have you completed all the conditions of your conviction?**
       ${word(yesno(x.conditions_check))}
 ---
 id: convictions review screen
@@ -1628,17 +1622,14 @@ subquestion: |
 ---
 #depends on:
 #  - reconsideration_containment
-#This code counts the number of qualified convictions.This is used to determine whether the "additional" templates need to be enabled and whether the Add action in the convictions table should be disabled
+#This code counts the number of qualified convictions. This is used to determine whether the "additional" templates need to be enabled and whether the Add action in the convictions table should be disabled
 reconsider: True
 code: |
-  qualified_count_check = 0
-  amount_to_check = convictions.number_gathered()
-  check_iteration = 0
-  while check_iteration < amount_to_check:
-    if convictions[check_iteration].qualified == True:
-      qualified_count_check += 1
-    check_iteration += 1
-  counting_is_fun = True
+  num_qualified = 0
+  for case in convictions:
+    if case.qualified:
+      num_qualified += 1
+  count_qualified = True
 ---
 #% elif qualified_convictions.number_gathered() < 3:
 #${ convictions.add_action() } 
