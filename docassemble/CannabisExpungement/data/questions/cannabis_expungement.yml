@@ -470,7 +470,7 @@ content: |
   * If it was a felony, the number under Class refers to the class of felony.
   * If it was a misdemeanor, the Class of the offense does not matter for this question.
   
-  [FILE ClassAndType.png, 100%, An example of a court record and a RAP sheet. The court record has a letter F which means the conviction was a felony. Both the disposition and the RAP sheet have the number 4 which means the felony was a Class 4 felony.]
+  [FILE ClassAndType.png, 100%, An example of a court record and a RAP sheet]
 ---
 #"An example of a court disposition and a RAP sheet. The disposition has a letter F, which means the conviction was a felony. Both the disposition and the RAP sheet have the number 4, which means the felony was a Class 4 felony."
 id: invalid type disqualification
@@ -686,7 +686,7 @@ content: |
   The Municipal case number ("muni #") is not always listed on the RAP sheet or ISP report, but it will be in the court records. Some cases do not have municipal numbers. The court disposition for the felony case might show the municipal number as the “related case.” Ask the Circuit Clerk how to find this information or use **[Get Legal Help](https://www.illinoislegalaid.org/get-legal-help)** to find a lawyer.  
   % endif
   
-  [FILE CaseNumber.png, 100%, An example of a court record and a RAP sheet. The court record has a case number near the top next to the caption. The RAP sheet has a case number near the bottom next to arresting agency name.]
+  [FILE CaseNumber.png, 100%, An example of a court record and a RAP sheet]
 ---
 id: arrest info
 question: |
@@ -717,7 +717,7 @@ subject: |
 content: |
   This can be found on your RAP sheet.
   
-  [FILE ArrestingAgency.png, 100%, An example of a RAP sheet. The RAP sheet has the name of the arresting agency above the arrest charges.]
+  [FILE ArrestingAgency.png, 100%, An example of a RAP sheet]
 ---
 id: juvenile arrest dq
 continue button field: convictions[i].juvenile_arrest_dq
