@@ -375,7 +375,7 @@ content: |
 id: eligibility
 continue button field: eligibility
 question: |
-  Eligibility
+  Records must be cannabis-related
 subquestion: |
   The [**Cannabis Regulation & Tax Act**](https://www.ilga.gov/Legislation/ILCS/Articles?ActID=3992&ChapterID=35&Chapter=PUBLIC%20HEALTH&MajorTopic=HEALTH%20AND%20SAFETY) allows you to ask the court to vacate and expunge eligible convictions. A conviction is when you are found guilty and given time in jail or prison, a conditional discharge, probation, or a fine.
 
@@ -413,9 +413,9 @@ content: |
 id: more eligibility
 continue button field: more_eligibility
 question: |
-  About cases without convictions
+  Convictions only
 subquestion: |
-  You can only use this program for cases that ended in a conviction. If you were arrested but not convicted, you may be able to expunge records of the arrest using ILAO's [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976).
+  You can only use this program for cannabis-related cases that ended in a conviction.
   
   You **can not** use this program to expunge the court records of a case where:
   
@@ -425,6 +425,8 @@ subquestion: |
   * You were pardoned by the Governor,
   * The court reversed or vacated your conviction, or
   * The Prisoner Review Board granted you eligibility to erase your conviction from your record.
+
+  You may be able to expunge court records of cases that did not end in a conviction using ILAO's [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976).
 
   To learn more about what records can be expunged or sealed, see ILAO's [**Before filing for expungement or sealing FAQ**](https://www.illinoislegalaid.org/legal-information/expunging-or-sealing-criminal-record-common-questions).
 ---
@@ -469,14 +471,22 @@ content: |
   * An 'F' under Type means the offense was charged as a felony. An 'M' means the offense was charged as a misdemeanor.
   * If it was a felony, the number under Class refers to the class of felony.
   * If it was a misdemeanor, the Class of the offense does not matter for this question.
+
+  % if filing_county == "Cook":
+  Below, you can see an example of a Cook County court disposition and a Chicago Police RAP sheet. Your court records and RAP sheet may look different.
   
-  [FILE ClassAndType.png, 100%, An example of a court record and a RAP sheet]
+  [FILE canex_example_cook.png, 100%, Cook County court disposition showing conviction type and Chicago Police RAP sheet.]
+  % else:
+  Below, you can see an example of a court disposition and an Illinois State Police RAP sheet. Your court records and RAP sheet may look different.
+  
+  [FILE canex_example_il.png, 100%, Court disposition showing conviction type and Illinois state police RAP sheet.]
+  % endif
 ---
 #"An example of a court disposition and a RAP sheet. The disposition has a letter F, which means the conviction was a felony. Both the disposition and the RAP sheet have the number 4, which means the felony was a Class 4 felony."
 id: invalid type disqualification
 continue button field: convictions[i].invalid_type_dq
 question: |
-  The ${convictions[i].date} conviction cannot be expunged with this program
+  ${convictions[i].date} conviction not eligible
 subquestion: |
   Only misdemeanor cannabis offenses and Class 4 felony cannabis offenses can be expunged with this program. You may be able to expunge other offenses using ILAO's [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976).
   
@@ -537,7 +547,7 @@ fields:
 id: same case multiple convictions disqualification
 continue button field: convictions[i].same_case_dq
 question: |
-  The ${convictions[i].date} conviction cannot be expunged with this program
+  ${convictions[i].date} not eligible
 subquestion: |
   Since you were convicted in the same case on a separate count that is not eligible to be vacated, the court will not vacate and expunge this conviction.
   
@@ -686,7 +696,15 @@ content: |
   The Municipal case number ("muni #") is not always listed on the RAP sheet or ISP report, but it will be in the court records. Some cases do not have municipal numbers. The court disposition for the felony case might show the municipal number as the “related case.” Ask the Circuit Clerk how to find this information or use **[Get Legal Help](https://www.illinoislegalaid.org/get-legal-help)** to find a lawyer.  
   % endif
   
-  [FILE CaseNumber.png, 100%, An example of a court record and a RAP sheet]
+  % if filing_county == "Cook":
+  Below, you can see an example of a Cook County court disposition and a Chicago Police RAP sheet. Your court records and RAP sheet may look different.
+  
+  [FILE canex_example_cook.png, 100%, Cook County court disposition showing case number and Chicago Police RAP sheet.]
+  % else:
+  Below, you can see an example of a court disposition and an Illinois State Police RAP sheet. Your court records and RAP sheet may look different.
+  
+  [FILE canex_example_il.png, 100%, Court disposition showing case number and Illinois state police RAP sheet.]
+  % endif
 ---
 id: arrest info
 question: |
@@ -717,7 +735,15 @@ subject: |
 content: |
   This can be found on your RAP sheet.
   
-  [FILE ArrestingAgency.png, 100%, An example of a RAP sheet]
+  % if filing_county == "Cook":
+  Below, you can see an example of a Chicago Police RAP sheet and a Cook County court disposition and. Your RAP sheet and court records may look different.
+  
+  [FILE canex_example_cook.png, 100%, Cook County court disposition and Chicago Police RAP sheet showing arresting agency.]
+  % else:
+  Below, you can see an example of an Illinois State Police RAP sheet and a court disposition and. Your RAP sheet and court records may look different.
+  
+  [FILE canex_example_il.png, 100%, Court disposition and Illinois state police RAP sheet showing arresting agency.]
+  % endif
 ---
 id: juvenile arrest dq
 continue button field: convictions[i].juvenile_arrest_dq
