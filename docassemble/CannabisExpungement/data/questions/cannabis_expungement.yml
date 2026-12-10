@@ -8,21 +8,17 @@ metadata:
 ---
 include:
   - docassemble.AssemblyLine:assembly_line.yml
-  - docassemble.ALToolbox:phone-number-validation.yml  
   - docassemble.ILAO:ilao-interview-framework.yml
   - docassemble.ILAO:shared-basic-questions.yml
 ---
 objects:
   - users: ALPeopleList.using(object_type=ALIndividual, there_are_any=True)
-  - filing_location: ALAddress
-  - convictions: ALPeopleList.using(object_type=ALIndividual, complete_attribute=['complete'], there_are_any=True)
+  - convictions: ALPeopleList.using(object_type=ALIndividual, complete_attribute='complete', there_are_any=True)
   - convictions[i].alternate_name: ALIndividual
   - states_attorney_address: ALAddress
-  - court_list: ALCourtLoader.using(file_name='docassemble.ILAO:data/sources/il_courts.xlsx')
   - alternate_names_list: ALPeopleList.using(object_type=ALIndividual, there_is_another=False)
   - partial_name_list: ALPeopleList.using(object_type=ALIndividual, there_is_another=False)
-  - court_house_address: DAObject
-  - qualified_convictions: ALPeopleList.using(object_type=ALIndividual, complete_attribute=['complete'], there_are_any=True, there_is_another=False)
+  - qualified_convictions: ALPeopleList.using(object_type=ALIndividual, complete_attribute='complete', there_are_any=True, there_is_another=False)
 ---
 code: |
   al_form_type = 'existing_case'
@@ -37,10 +33,8 @@ code: |
 sections:
   - section_intro: Start
   - section_conviction: Conviction info
-  - section_notice: Notice
-  - section_filing: Filing
   - section_about_you: About you
-  - section_download: Download  
+  - section_download: Download
 ---
 # interview order block
 mandatory: True
@@ -60,47 +54,15 @@ code: |
   users[0].name.first 
   users[0].birthdate
   set_progress(20)
-  if filing_location.county == "Cook":
-    cook_district
+  filing_county
+
   alternate_name_list_starts_false
   convictions_intro
-  #convictions_count_code
   convictions.gather()
-  #if convictions.number_gathered() == 1:
-  #  if convictions[0].other_name_check == False:
-  #    convictions[0].alternate_name.name.first
-  #else:
-  #  if need_a_name_list_check == True:
-  #    name_limit = 0
-  #    for person in convictions:
-  #      if name_limit < 6:
-  #        if person.qualified == True:
-  #          if person.other_name_check == False:
-  #            name_limit += 1
-  #            person.alternate_name.name.first
-  #        else:
-  #          person.unqualified_name_flagging
-  #    if name_limit > 7:
-  #      too_many_names  
-  #list_those_names
   
-  nav.set_section('section_notice')
-  set_progress(40)
-  providing_notice
-  #if hearing_date_check == True:
-  #  hearing_date
-  #  hearing_courtroom
   set_progress(60)
   
-  states_attorney_address.address
-  
-  nav.set_section('section_filing')
-  #new_number_check
-  if fee_waiver_check == True:
-    fee_waiver_info
-  
   nav.set_section('section_about_you')
-  missed_opportunities
   users[0].birthdate
   set_progress(80)
   users[0].race
@@ -109,16 +71,16 @@ code: |
   users[0].has_email_address
   
   e_signature
+  next_steps
   
   nav.set_section('section_download')
   filter_out_those_convictions
   a_little_more_logic
-  court_house_address
   set_progress(100)
   list_those_names
-  #counting_is_fun
-  more_than_one_conviction
   forms_assembling
+  refresh_bundles
+  count_qualified
   snapshot_forms
   get_docs_screen
 ---
@@ -137,19 +99,12 @@ code: |
 
   stuff_to_snapshot['downloaded_forms'] = showifdef('forms_assembling')
   
-  stuff_to_snapshot['more_than_one_conviction'] = showifdef('more_than_one_conviction') 
+  stuff_to_snapshot['total_eligible_convictions'] = showifdef('num_qualified') 
   
   store_variables_snapshot(
   	data=stuff_to_snapshot, persistent=True
   	)
   snapshot_interview_state = True
----
-reconsider: True
-code: |
-  if convictions.number_gathered() > 1:
-    more_than_one_conviction = True
-  else:
-    more_than_one_conviction = False
 ---
 code: |
   snapshot_interview_state
@@ -161,11 +116,8 @@ code: |
 ---
 #This is the convictions gather code block
 code: |
-  #reconsideration_containment = True
-  #if qualified_count_check < 3:
   convictions[i].date
   #After asking for the conviction date, the program goes through questions checking that the conviction qualifies for expungement. Each line that ends in "_dq" is pulling up a continue button field and then going to the "there_is_another" question.
-  #jump to
   if convictions[i].arrest_date != users[0].birthdate.plus(years=17) and date_difference(starting=users[0].birthdate, ending=convictions[i].arrest_date).years < 17:
     convictions[i].juvenile_arrest_dq
   
@@ -175,7 +127,7 @@ code: |
   elif convictions[i].same_case_check == True:
     convictions[i].same_case_dq
 
-  #The path splits here, but is mostly the same. If probation_check is true, there is an extra qualification question to ask. AFter that question, this path is the same as the other path. So why are they separated for so long? Well, this code block uses elif conditions so the "_dq" flags can be continue button fields instead of kickout screens. There is probably a more elegant way to handle it, but this does at least work.
+  #The path splits here, but is mostly the same. If probation_check is true, there is an extra qualification question to ask. After that question, this path is the same as the other path. So why are they separated for so long? Well, this code block uses elif conditions so the "_dq" flags can be continue button fields instead of kickout screens. There is probably a more elegant way to handle it, but this does at least work.
   elif convictions[i].probation_check == True:
     if convictions[i].probation_complete == True:
       convictions[i].probation_dq
@@ -192,7 +144,7 @@ code: |
       convictions[i].case_number 
       convictions[i].arrest_date
 
-  #Per the above comment, this is the other path branch that is largely the same as the first, it just has on  e fewer qualification question to ask. Any change made to the gather loop's interview path may need to be made twice as a result. My apologies. Maybe I will smooth this out.
+  #Per the above comment, this is the other path branch that is largely the same as the first, it just has one fewer qualification question to ask. Any change made to the gather loop's interview path may need to be made twice as a result. My apologies. Maybe I will smooth this out.
   elif convictions[i].sentence_check == True:
     convictions[i].sentence_dq
 
@@ -205,7 +157,7 @@ code: |
     convictions[i].case_number 
     
 
-  #This seciton of the gather code block deals with alternate names. Currently, due to template space, the program only allows for six alternate names.
+  #This section of the gather code block deals with alternate names. Currently, due to template space, the program only allows for six alternate names.
   if i < 6:
     #This section for when i is less than 6 exists so the program can run less code when there is no possibility the user has maxed out the alternate name list. If there were no limit to the amount of alternate names, this whole section would be little more than the next 3 lines.
     if convictions[i].qualified == True:
@@ -234,25 +186,6 @@ code: |
         
   #This variable is used to keep track of whether a conviction qualifies for expungement. For reasons discussed in the code block that defines it, this variable is not defined by the gather code block.
   convictions[i].qualified
-  #reconsideration_containment = False
-  #counting_is_fun
-  #if qualified_count_check > 1:
-  #  max_conviction_note
-  #  convictions.there_is_another = False
-  
-  #The templates max out at 36 qualified convictions, but unqualified convictions don't appear on the forms at all. Therefore, we can allow the user to enter more than 36 convictions if some of the first 36 do not qualify. This calculation isn't necessary until the user enters a 36th conviction. At that point, at the end of each iteration through the gather loop this code runs a check to see if there have been 36 qualified convictions entered.
-  if i >= 35:
-    #quick_qualify_count tracks how many convictions qualify, quick_cycle_fun increments with each iteration of the while loop. The while loop stops once it has checked every conviction entered prior to the current one.
-    quick_qualify_count = 0
-    quick_cycle_fun = 0
-    while quick_cycle_fun <= i:
-      if convictions[quick_cycle_fun].qualified == True:
-        quick_qualify_count += 1
-      quick_cycle_fun += 1
-     #This if statement ends the iterations of the gather loop if there have been 36 qualified convictions entered.
-    if quick_qualify_count >= 36:
-      max_conviction_note
-      convictions.there_is_another = False
   
   convictions[i].complete = True
 ---
@@ -301,7 +234,7 @@ code: |
   else:
     convictions[i].qualified = True
 ---
-#This is known as a list comprehension. It creates a list that is just every item in another list that meets a given condition. qualifed_convictions is created here; it has the same contents as the convictions list except it does not include convictions that cannot be expunged. The qualified_convictions list is used in the template. reconsider must be set to True to ensure that the qualified_convictions list will be updated if the convictions list is changed. filter_out_those_convictions is just a variable used to activate this code block.
+#This is known as a list comprehension. It creates a list that is just every item in another list that meets a given condition. qualified_convictions is created here; it has the same contents as the convictions list except it does not include convictions that cannot be expunged. The qualified_convictions list is used in the template. reconsider must be set to True to ensure that the qualified_convictions list will be updated if the convictions list is changed. filter_out_those_convictions is just a variable used to activate this code block.
 reconsider: True
 code: |
   qualified_convictions = [conviction for conviction in convictions if conviction.qualified == True]
@@ -322,7 +255,7 @@ subquestion: |
   
   The forms you make with this program can only be used in Illinois.
   
-  To learn more, read ILAO's article about [**expunging cannabis offenses**](https://www.illinoislegalaid.org/legal-information/i-have-cannabis-arrest-or-conviction).
+  To learn more, see ILAO's article about [**cannabis legalization and expungement**](https://www.illinoislegalaid.org/node/180146).
 field: sees_nav_bar
 ---
 id: about expungement
@@ -334,9 +267,9 @@ subquestion: |
 
   To vacate the cannabis conviction means to set aside the finding of guilt, as if it did not happen. To vacate and expunge an eligible cannabis conviction, a person must file a motion with the court.
 
-  This program will create a *Motion to Vacate & Expunge Eligible Cannabis Convictions* that will include any of your eligible cannabis convictions. If you have any non-eligible convictions or arrests that did not end in conviction, you may be able to expunge them using ILAO's [**Criminal record expungement Easy Form**](https://www.illinoislegalaid.org/legal-information/criminal-record-expungement-or-sealing-request).
+  This program will create a *Motion to Vacate & Expunge Eligible Cannabis Convictions* that will include any of your eligible cannabis convictions. If you have any non-eligible convictions or arrests that did not end in conviction, you may be able to expunge them using ILAO's [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976).
   
-  To learn more about the types of cannabis convictions that can be expunged, read ILAO's article about [**clearing cannabis convictions from a criminal record**](https://www.illinoislegalaid.org/new-leaf/weed-legal-now-can-i-clear-my-record).
+  To learn more about the types of cannabis convictions that can be expunged, see ILAO's article about [**clearing cannabis convictions from a criminal record**](https://www.illinoislegalaid.org/node/165861).
 ---
 id: instructions
 continue button field: how_to_use
@@ -403,7 +336,7 @@ content: |
   Bureau of Identification   
   260 North Chicago Street   
   Joliet, Illinois 60432   
-  (815) 740-5160   
+  <a href="tel:+18157405160">**(815) 740-5160**</a>
 
   **Chicago Police RAP Sheet**
 
@@ -414,22 +347,37 @@ content: |
   Chicago Police Headquarters  
   3510 S. Michigan Ave.  
   Chicago, Illinois 60653  
-  (312) 745-5508  
+  <a href="tel:+13127455508">**(312) 745-5508**</a>
 
   Ask for a copy of your Illinois State Police Statewide Criminal History Transcript. The Chicago Police will provide your state record at no extra cost.
 
-  To learn more, read ILAO's article about [**how to get copies of your criminal records**](https://www.illinoislegalaid.org/legal-information/how-get-copies-your-criminal-records).
+  To learn more, read ILAO's article about [**getting copies of your criminal records**](https://www.illinoislegalaid.org/node/37511).
 ---
 id: eligibility
 continue button field: eligibility
 question: |
-  Eligibility
+  Records must be cannabis-related
 subquestion: |
-  Not all cannabis convictions can be vacated and expunged using these forms. Only misdemeanor and Class 4 felony convictions for Sections 4 (possession) and 5 (delivery) of the [**Cannabis Control Act**](https://www.ilga.gov/legislation/ilcs/ilcs3.asp?ActID=1937&ChapterID=53) are eligible.
-  
-   ${collapse_template(which_convictions_qualify)}
+  The [**Cannabis Regulation & Tax Act**](https://www.ilga.gov/Legislation/ILCS/Articles?ActID=3992&ChapterID=35&Chapter=PUBLIC%20HEALTH&MajorTopic=HEALTH%20AND%20SAFETY) allows you to ask the court to vacate and expunge eligible convictions. A conviction is when you are found guilty and given time in jail or prison, a conditional discharge, probation, or a fine.
 
-  For any other cannabis-related convictions, you may be able to use the [**Criminal Record Expungement or Sealing program**](https://www.illinoislegalaid.org/legal-information/criminal-record-expungement-or-sealing-request).
+  A conviction can be expunged with this program if:
+
+  * The conviction was a misdemeanor or a Class 4 felony,
+  * The conviction was under Section 4 (possession) or Section 5 (delivery) of the [**Cannabis Control Act**](https://www.ilga.gov/legislation/ilcs/ilcs3.asp?ActID=1937&ChapterID=53),
+  * The conviction was before June 25, 2019, and
+  * You were convicted in Illinois.
+
+  ${collapse_template(which_convictions_qualify)}
+  
+  You cannot use this program for:
+  
+  * Convictions that did not involve cannabis,
+  * Arrests that did not end in a conviction, 
+  * Class 3, Class 2, Class 1, or Class X cannabis convictions, or
+  * Cases from another state or from federal court.
+  
+  You may be able to expunge other criminal records with ILAO's [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976).
+  
 ---
 template: which_convictions_qualify
 subject: |
@@ -440,27 +388,28 @@ content: |
   * **Possession of Cannabis** (all dates before 6/25/19), 500 grams or less
   * **Attempted Possession of Cannabis** (between 8/15/97 and 6/24/19), 2000 grams or less
   * **Attempted Possession of Cannabis** (prior to 8/15/97), Any amount
-  * **Manufacture / Delivery of Cannabis** (between 9/24/83 and 6/24/19) ,30 grams or less
+  * **Manufacture / Delivery of Cannabis** (between 9/24/83 and 6/24/19), 60 grams or less
   * **Attempted Manufacture / Delivery of Cannabis** (between 9/24/83 and 6/24/19), 500 grams or less
 ---
 id: more eligibility
 continue button field: more_eligibility
 question: |
-  About other convictions
+  Convictions only
 subquestion: |
-  If you have been convicted of Trafficking (Section 5.1) or Delivery of Cannabis on School Grounds (Section 5.2) you are not eligible to vacate and expunge those records.
-
-  However, they may be eligible for expungement using the regular petition process.
+  You can only use this program for cannabis-related cases that ended in a conviction.
   
-  You **can not** use this program to expunge the records of a case where:
+  You **cannot** use this program to expunge the court records of a case where:
   
-  * You were found not guilty,
+  * You were arrested but were never charged with a crime,
   * The case was dismissed,
-  * You were arrested but were never changed with a crime,
-  * You were pardoned by the governor, or
-  * The court reversed your conviction.
+  * You were found not guilty,
+  * The court reversed or vacated your conviction,
+  * You were pardoned by the Governor, or
+  * The Prisoner Review Board granted you eligibility to erase your conviction from your record.
 
-  Use the [**Criminal records expungement or sealing request**](https://www.illinoislegalaid.org/legal-information/criminal-record-expungement-or-sealing-request) for those records.
+  You may be able to expunge court records of cases that did not end in a conviction using ILAO's [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976).
+
+  To learn more about what records can be expunged or sealed, see ILAO's [**Before filing for expungement or sealing FAQ**](https://www.illinoislegalaid.org/legal-information/expunging-or-sealing-criminal-record-common-questions).
 ---
 id: filing county
 question: |
@@ -470,14 +419,9 @@ subquestion: |
   
   ${collapse_template(multiple_counties)}
 fields:
-  - no label: filing_location.trial_court_index
+  - County: filing_county
     code: |
-      ilao_court_county_lookup(court_list)
-validation code: |
-  if filing_location.trial_court_index == "-1":
-    trial_court = court_list.as_court('trial_court', 15)
-  else:
-    trial_court = court_list.as_court('trial_court', filing_location.trial_court_index)
+      il_county_list
 ---
 #Could we change this? Could Docassemble handle multiple counties?
 template: multiple_counties
@@ -487,10 +431,6 @@ content: |
   While this program creates a *Motion to Vacate & Expunge* that can expunge more than one conviction, they must be from the same county.
   
   If you have convictions in more than one county, you will have to use this program more than once to create forms for each county. 
----
-code: |
-  filing_location.trial_court_index
-  filing_location.county = trial_court.address.county
 ---
 id: offense type
 question: |
@@ -512,15 +452,24 @@ content: |
   * An 'F' under Type means the offense was charged as a felony. An 'M' means the offense was charged as a misdemeanor.
   * If it was a felony, the number under Class refers to the class of felony.
   * If it was a misdemeanor, the Class of the offense does not matter for this question.
+
+  % if filing_county == "Cook":
+  Below, you can see an example of a Cook County court disposition and a Chicago Police RAP sheet. Your court records and RAP sheet may look different.
   
-  [FILE ClassAndType.png]
+  [FILE canex_example_cook.png, 100%, Cook County court disposition showing conviction type and Chicago Police RAP sheet.]
+  % else:
+  Below, you can see an example of a court disposition and an Illinois State Police RAP sheet. Your court records and RAP sheet may look different.
+  
+  [FILE canex_example_il.png, 100%, Court disposition showing conviction type and Illinois state police RAP sheet.]
+  % endif
 ---
+#"An example of a court disposition and a RAP sheet. The disposition has a letter F, which means the conviction was a felony. Both the disposition and the RAP sheet have the number 4, which means the felony was a Class 4 felony."
 id: invalid type disqualification
 continue button field: convictions[i].invalid_type_dq
 question: |
-  ${convictions[i].date} conviction cannot be expunged with this program
+  ${convictions[i].date} conviction not eligible
 subquestion: |
-  Only misdemeanor cannabis offenses and class 4 felony cannabis offenses can be expunged with this program. You may be able to expunge other offenses using ILAO's [**Criminal record expungement Easy Form**](https://www.illinoislegalaid.org/legal-information/criminal-record-expungement-or-sealing-request).
+  Only misdemeanor cannabis offenses and Class 4 felony cannabis offenses can be expunged with this program. You may be able to expunge other offenses using ILAO's [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976).
   
   You can talk with a lawyer to discuss your options. Use **[Get Legal Help](https://www.illinoislegalaid.org/get-legal-help)** to find free or low-cost legal services in your area.
   
@@ -541,13 +490,6 @@ subquestion: |
   
   This program will only work for convictions it finds eligible. Even if this program says a conviction is not eligible, there might be other ways to remove it from your record. You may want to talk to a lawyer about expungement. Use **[Get Legal Help](https://www.illinoislegalaid.org/get-legal-help)** to find free or low-cost legal services in your area. 
 ---
-id: max conviction note
-continue button field: max_conviction_note
-question: |
-  Maximum convictions
-subquestion: |
-  This program only creates forms to expunge 36 convictions. If you have more convictions you need to expunge, you may want to use **[Get Legal Help](https://www.illinoislegalaid.org/get-legal-help)** to find free or low-cost legal services in your area.
----
 id: conviction date
 question: |
   % if i == 0:
@@ -558,7 +500,7 @@ question: |
 subquestion: |
   Only convictions before June 25, 2019 can be expunged using this program.
   
-  If you were convicted before you were 17 years old, you cannot use this program to expunge that conviction. You can use ILAO's [**Expunge juvenile records Easy Form**](https://www.illinoislegalaid.org/legal-information/expunge-juvenile-records) to expunge juvenile convictions.
+  If you were convicted before you were 17 years old, you cannot use this program to expunge that conviction. You can use ILAO's [**Expunge juvenile records Easy Form**](https://www.illinoislegalaid.org/node/30856) to expunge juvenile convictions.
   
   % if i > 0:
   So far you have entered information for convictions on these dates: ${comma_and_list(convictions.complete_elements().full_names())}.
@@ -569,10 +511,8 @@ fields:
     max: '6/24/2019'
     min: ${users[0].birthdate}
 validation code: |
-  if date_difference(starting=users[0].birthdate, ending=convictions[i].date).years < 17:
-    #For some reason a conviction date on a user's 17th birthday triggers the above if statement, so I added the below if statement in case a user was convicted on their 17th birthday.
-    if convictions[i].date != users[0].birthdate.plus(years=17):
-      validation_error(word("Based on the birth date you entered, you were under 17 years old on this date. You cannot expunge juvenile convictions using this program."), field="convictions[i].date")
+  if date_difference(starting=users[0].birthdate, ending=convictions[i].date).years < 17 and convictions[i].date != users[0].birthdate.plus(years=17):
+    validation_error("Based on the birth date you entered, you were under 17 years old on this date. You cannot expunge juvenile convictions using this program.", field='convictions[i].date')
 ---
 id: same case multiple convictions check
 question: |
@@ -580,7 +520,7 @@ question: |
 subquestion: |
   If you were also convicted in the same case on a separate count (cannabis-related or otherwise) that is not eligible to be vacated, the court will not vacate and expunge the case.
 
-  However, it may be eligible for expungement or sealing using the [**Criminal records expungement Easy Form**](https://www.illinoislegalaid.org/legal-information/criminal-record-expungement-or-sealing-request).
+  However, it may be eligible for expungement or sealing using the [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976).
 fields:
   - no label: convictions[i].same_case_check
     datatype: yesnoradio
@@ -588,11 +528,11 @@ fields:
 id: same case multiple convictions disqualification
 continue button field: convictions[i].same_case_dq
 question: |
-  ${convictions[i].date} conviction cannot be expunged with this program
+  ${convictions[i].date} conviction not eligible
 subquestion: |
   Since you were convicted in the same case on a separate count that is not eligible to be vacated, the court will not vacate and expunge this conviction.
   
-  However, it may be eligible for expungement or sealing using the [**Criminal records expungement Easy Form**](https://www.illinoislegalaid.org/legal-information/criminal-record-expungement-or-sealing-request).
+  However, it may be eligible for expungement or sealing using the [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976).
   
   You can talk with a lawyer to discuss your options. Use **[Get Legal Help](https://www.illinoislegalaid.org/get-legal-help)** to find free or low-cost legal services in your area.
   
@@ -629,10 +569,9 @@ fields:
   - no label: convictions[i].sentence_check
     datatype: yesnoradio
 ---
-#The wording of this question seems off? This is how it was phrased in A2J, but shouldn't it be "conditions of your release" or something similar?
 id: conditions check
 question: |
-  Have you completed the sentence for your ${convictions[i].date} conviction?
+  Have you completed all the conditions of your ${convictions[i].date} conviction?
 subquestion: |
   Some sentences of probation or conditional discharge may require you to complete additional conditions before your sentence is discharged. This could include a sentence of parole or Mandatory Supervised Release (MSR) as well.
 
@@ -643,14 +582,12 @@ fields:
   - no label: convictions[i].conditions_check
     datatype: yesnoradio
 ---
-#The following kickouts all occurr within the gather loop for the convictions. It seems like poor design to have the kickout event recur like that. Is there a way to add a button that just restarts the iteration?
----
 id: conditions disqualification
 continue button field: convictions[i].conditions_dq
 question: |
-  ${convictions[i].date} conviction cannot be expunged with this program
+  ${convictions[i].date} conviction not eligible
 subquestion: |
-  A conviction cannot be expunged if you have not completed all conditions for it.
+  A conviction cannot be expunged if you have not completed all conditions of it.
   
   You can talk with a lawyer to discuss your options. Use **[Get Legal Help](https://www.illinoislegalaid.org/get-legal-help)** to find free or low-cost legal services in your area.
   
@@ -662,10 +599,10 @@ subquestion: |
   Click **Back** if you made a mistake. Click **Next** if you would like to expunge another conviction or expunge the convictions you have already entered.
   % endif
 ---
-id: active sentence disqualfication
+id: active sentence disqualification
 continue button field: convictions[i].sentence_dq
 question: |
-  ${convictions[i].date} conviction cannot be expunged with this program
+  ${convictions[i].date} conviction not eligible
 subquestion: |
   A conviction cannot be expunged if you are still serving your sentence for it.
   
@@ -682,9 +619,9 @@ subquestion: |
 id: probation kickout
 continue button field: convictions[i].probation_dq
 question: |
-  The ${convictions[i].date} conviction is not eligible to be expunged.
+  ${convictions[i].date} conviction not eligible
 subquestion: |
-  If you successfully completed your Court Supervision or Qualified probation, the conviction is not eligible for a motion to vacate and expunge. However, it is eligible for expungement using the regular [**criminal records expungement request**](https://www.illinoislegalaid.org/legal-information/criminal-record-expungement-or-sealing-request).
+  If you successfully completed your Court Supervision or Qualified Probation, the conviction is not eligible for a motion to vacate and expunge. However, it is eligible for expungement using the regular [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976).
   
   You can talk with a lawyer to discuss your options. Use **[Get Legal Help](https://www.illinoislegalaid.org/get-legal-help)** to find free or low-cost legal services in your area.
   
@@ -696,7 +633,7 @@ subquestion: |
   Click **Back** if you made a mistake. Click **Next** if you would like to expunge another conviction or expunge the convictions you have already entered.
   % endif
 ---
-id: conviction eligibile
+id: conviction eligible
 continue button field: convictions[i].conviction_eligible
 question: |
   Good news!
@@ -705,12 +642,11 @@ subquestion: |
 
   **Note:** even though this conviction is eligible to be vacated and expunged, it is still up to the judge to decide.
 ---
-#Where does the municipal case number get used in the LHI verison?
 id: conviction case number
 question: |
   What is the court case number of your ${convictions[i].date} conviction?
 subquestion: |
-  % if end_in_county(filing_location.county).lower() == "cook county":
+  % if filing_county == "Cook":
   If there is a municipal case number, you should enter that as well. Not all cases will have a municipal case number.
   
   % if convictions[i].type == "felony":
@@ -725,7 +661,9 @@ fields:
   - Case number: convictions[i].case_number
     maxlength: 20
   - Municipal number: convictions[i].municipal_number
-    show if: end_in_county(filing_location.county).lower() == "cook county"
+    show if:
+      code: |
+        filing_county == "Cook"
     maxlength: 20
     help: |
       Not all cases have a municipal number.
@@ -736,12 +674,20 @@ subject: |
   **Where can I find this?**
 content: |
   The case number may be found on your RAP sheet, ISP report, or court records.
-  % if end_in_county(filing_location.county).lower() == "cook county":
+  % if end_in_county(filing_county).lower() == "cook county":
   
   The Municipal case number ("muni #") is not always listed on the RAP sheet or ISP report, but it will be in the court records. Some cases do not have municipal numbers. The court disposition for the felony case might show the municipal number as the “related case.” Ask the Circuit Clerk how to find this information or use **[Get Legal Help](https://www.illinoislegalaid.org/get-legal-help)** to find a lawyer.  
   % endif
   
-  [FILE CaseNumber.png]
+  % if filing_county == "Cook":
+  Below, you can see an example of a Cook County court disposition and a Chicago Police RAP sheet. Your court records and RAP sheet may look different.
+  
+  [FILE canex_example_cook.png, 100%, Cook County court disposition showing case number and Chicago Police RAP sheet.]
+  % else:
+  Below, you can see an example of a court disposition and an Illinois State Police RAP sheet. Your court records and RAP sheet may look different.
+  
+  [FILE canex_example_il.png, 100%, Court disposition showing case number and Illinois state police RAP sheet.]
+  % endif
 ---
 id: arrest info
 question: |
@@ -772,14 +718,22 @@ subject: |
 content: |
   This can be found on your RAP sheet.
   
-  [FILE ArrestingAgency.png]
+  % if filing_county == "Cook":
+  Below, you can see an example of a Chicago Police RAP sheet and a Cook County court disposition. Your RAP sheet and court records may look different.
+  
+  [FILE canex_example_cook.png, 100%, Cook County court disposition and Chicago Police RAP sheet showing arresting agency.]
+  % else:
+  Below, you can see an example of an Illinois State Police RAP sheet and a court disposition. Your RAP sheet and court records may look different.
+  
+  [FILE canex_example_il.png, 100%, Court disposition and Illinois state police RAP sheet showing arresting agency.]
+  % endif
 ---
 id: juvenile arrest dq
 continue button field: convictions[i].juvenile_arrest_dq
 question: |
-  ${convictions[i].date} conviction cannot be expunged with this program
+  The ${convictions[i].date} conviction cannot be expunged with this program
 subquestion: |
-  You entered an arrest date from before you were 17 years old. This program cannot expunge juvenile arrests or juvenile court records. You can use ILAO's [**Expunge juvenile records Easy Form**](https://www.illinoislegalaid.org/legal-information/expunge-juvenile-records) to expunge juvenile records.
+  You entered an arrest date from before you were 17 years old. This program cannot expunge juvenile arrests or juvenile court records. You can use ILAO's [**Expunge juvenile records Easy Form**](https://www.illinoislegalaid.org/node/30856) to expunge juvenile records.
   
   You can talk with a lawyer to discuss your options. Use **[Get Legal Help](https://www.illinoislegalaid.org/get-legal-help)** to find free or low-cost legal services in your area.
   
@@ -815,14 +769,6 @@ content: |
   
   You can list other names you were convicted under on another screen.
 ---
-id: need a name list check
-question: |
-  Were you convicted under a name other than ${users[0].name_full()} for any of your convictions?
-field: need_a_name_list_check
-choices:
-  - Yes, I was convicted under multiple names.: True
-  - No, I was only convicted under the name ${users[0].name_full()}.: False
----
 sets:
   - convictions[i].other_name_check
 id: other name check
@@ -836,23 +782,12 @@ subquestion: |
   % if any_alternate_names_yet == True:
   So far you have listed these other names: ${comma_and_list(partial_name_list)}.
   % endif
-field: convictions[i].other_name_check
-choices:
-  - Yes: True
-  - No, I was convicted under a different name.: False
----
-#reconsider: True
-#code: |
-#  any_alternate_names_yet = False
-#  what_is_the_number_gathered = convictions.number_gathered()
-#  what_is_the_number_gathered -= 1
-#  if convictions.number_gathered() <= 1:
-#    any_alternate_names_yet = False
-#  else:
-#    alt_name_counter = 0
-#    while alt_name_counter < what_is_the_number_gathered:
-#      if convictions[alt_name_counter].other_name_check == False:
-#        any_alternate_names_yet = True
+fields: 
+  - no label: convictions[i].other_name_check
+    input type: radio
+    choices:
+      - Yes: True
+      - No, I was convicted under a different name.: False
 ---
 id: conviction name
 question: |
@@ -890,10 +825,12 @@ subquestion: |
   These other names will appear on your *Motion*: ${comma_and_list(partial_name_list)}.
     
   If you have been convicted under more names than those you have already listed, you may need to create multiple motions or use **[Get Legal Help](https://www.illinoislegalaid.org/get-legal-help)** to find free or low-cost legal services in your area.
-validation code:
+validation code: |
   too_many_names_flag = True
 ---
 #Since convictions is an ALPeopleList each item needs name.first defined. I set name.first to the date for use in "So far you have entered convictions from these dates."
+depends on:
+  - convictions[i].date
 code: |
   convictions[i].name.first = word(convictions[i].date)
 ---
@@ -901,307 +838,53 @@ id: any other convictions
 question: |
   Is there another conviction you want to include in your motion?
 subquestion: |
-  You can only include convictions that happened in ${end_in_county(filing_location.county)}. If you want to expunge convictions that happened in another county, you will have to go through this program again.
+  You can only include convictions that happened in ${end_in_county(filing_county)}. If you want to expunge convictions that happened in another county, you will have to go through this program again.
+  % if convictions.number_gathered() > 0:
   
-   % if i > 0:
-  So far you have entered information for convictions on these dates: ${comma_and_list(convictions.complete_elements().full_names())}.
+  So far you have entered information for convictions on these dates: 
+  
+  % for conviction in convictions:
+  * ${conviction.name.first}
+  % endfor
   % endif
 fields:
   - no label: convictions.there_is_another
     datatype: yesnoradio
 ---
-id: providing notice
-continue button field: providing_notice
-question: |
-  Providing notice
-subquestion: |
-  You must tell the State's Attorney in ${end_in_county(filing_location.county)} about your *Motion* and your court hearing. This is done by a form called a *Notice of Motion to Vacate & Expunge Eligible Cannabis Convictions*.
-
-  The next questions will help fill out this *Notice*.
-
-  The court clerk will deliver a copy of your *Motion* and the *Notice* to the State's Attorney.
----
-#id: hearing date check
+#id: providing notice
+#continue button field: providing_notice
 #question: |
-#  Do you have a court hearing scheduled to expunge these convictions?
-#field: hearing_date_check
-#choices:
-#  - Yes: True
-#  - No, I do not yet have a hearing scheduled.: False 
-#---
-#id: hearing date time
-#question: |
-#  When and where is your court hearing?
-#fields:
-#  - Date: hearing_date
-#    datatype: date
-#    min: ${ today().format("yyyy-MM-dd") }
-#    max: ${ today().plus(years=2) }
-#  - Time: hearing_time
-#    datatype: time
-#  - note: |
-#      If you have not been assigned a courtroom yet, you can leave this next field blank.
-#  - Courtroom: hearing_courtroom
-#    required: False
-#    maxlength: 20
----
-id: cook county courthouse
-question: |
-  Which Cook County district were you convicted in?
-subquestion: |
-  If you were convicted in Chicago, you can file in the Daley Center or at the George N. Leighton Criminal Court Building. Otherwise, you should file your forms in the same courthouse where you were convicted.
-
-  If you were convicted in more than one district, you will need to run this program more than once.
-  
-  ${collapse_template(cook_district_help)}
-field: cook_district
-choices:
-  - First Municipal District, Daley Center, 50 W. Washington Street, Chicago: 15
-    help: |
-      The First Municipal District covers the **City of Chicago**. 
-  - Second Municipal District, 5600 Old Orchard Road, Skokie: 16
-    help: |
-      The Second Municipal District covers the **northern suburbs of Cook County**. It includes:
-      
-      * Deerfield
-      * Des Plaines
-      * Evanston
-      * Glencoe
-      * Glenview
-      * Golf
-      * Kenilworth
-      * Lincolnwood
-      * Maine (not within Rosemont)
-      * Morton Grove
-      * New Trier
-      * Niles
-      * Northbrook
-      * Northfield (not within Prospect Heights)
-      * Park Ridge
-      * Skokie
-      * Wilmette
-      * Winnetka
-      * Wheeling (within Des Plaines)
-  - Third Municipal District, 2121 Euclid Avenue, Rolling Meadows: 17
-    help: |
-      The Third Municipal District covers the **northwestern suburbs of Cook County**. It includes:
-
-      * Arlington Heights
-      * Barrington
-      * Barrington Hills
-      * Bartlett
-      * Bensenville
-      * Buffalo Grove
-      * East Dundee
-      * Elgin
-      * Elk Grove
-      * Elk Grove Village
-      * Hanover
-      * Hanover Park
-      * Harwood Heights
-      * Hoffman Estates
-      * Inverness
-      * Leyden (within Rosemont and Schiller Park)
-      * Maine (within Rosemont)
-      * Mount Prospect
-      * Norridge
-      * Northfield (within Prospect Heights)
-      * Norwood Park (not within Chicago)
-      * Palatine
-      * Prospect Heights
-      * Rolling Meadows
-      * Roselle
-      * Rosemont
-      * Schaumburg
-      * Schiller Park
-      * South Barrington
-      * Streamwood
-      * Wheeling (not within Des Plaines)    
-  - Fourth Municipal District, 1500 Maybrook Drive, Maywood: 18
-    help: |
-      The Fourth Municipal District covers the **western suburbs of Cook County**. It includes:
-      
-      * Bellwood
-      * Berkeley
-      * Berwyn
-      * Broadview
-      * Brookfield
-      * Cicero
-      * Elmwood Park
-      * Forest Park
-      * Franklin Park
-      * Hillside
-      * La Grange Park
-      * Leyden (not within Rosemont and Schiller Park)
-      * Maywood
-      * Melrose Park
-      * Northlake
-      * North Riverside
-      * Oak Park
-      * Proviso
-      * River Forest
-      * River Grove
-      * Riverside
-      * Stone Park
-      * Westchester  
-  - Fifth Municipal District, 10220 S. 76th Avenue, Bridgeview: 19
-    help: |
-      The Fifth Municipal District covers the **southwestern suburbs of Cook County**. It includes:
-      
-      * Alsip
-      * Bedford Park
-      * Bridgeview
-      * Burbank
-      * Burr Ridge
-      * Chicago Ridge
-      * Crestwood
-      * Countryside
-      * Evergreen Park
-      * Forest View
-      * Hickory Hills
-      * Hinsdale
-      * Hodgkins
-      * Hometown
-      * Indian Head Park
-      * Justice
-      * La Grange
-      * Lemont
-      * Lyons
-      * McCook
-      * Merrionette Park
-      * Oak Forest
-      * Oak Lawn
-      * Orland Hills
-      * Orland Park
-      * Palos
-      * Palos Heights
-      * Palos Hills
-      * Palos Park
-      * Stickney
-      * Summit
-      * Tinley Park
-      * Western Springs
-      * Willow Springs
-      * Woodridge
-      * Worth
-  - Sixth Municipal District, 16501 South Kedzie Parkway, Markham: 20
-    help: |
-      The Sixth Municipal District covers the **southern suburbs of Cook County**. It includes:
-      
-      * Bloom
-      * Blue Island
-      * Bremen
-      * Burnham
-      * Calumet
-      * Calumet City
-      * Calumet Park
-      * Chicago Heights
-      * Country Club Hills
-      * Crete
-      * Dixmoor
-      * Dolton
-      * East Hazel Crest
-      * Flossmoor
-      * Ford Heights
-      * Glenwood
-      * Harvey
-      * Hazel Crest
-      * Homewood
-      * Lansing
-      * Lynwood
-      * Markham
-      * Matteson
-      * Midlothian
-      * Olympia Fields
-      * Park Forest
-      * Phoenix
-      * Posen
-      * Rich
-      * Richton Park
-      * Riverdale
-      * Robbins
-      * Sauk Village
-      * South Chicago Heights
-      * South Holland
-      * Steger
-      * Thornton  
-  - George N. Leighton Criminal Court Building, 2600 S. California Avenue, Chicago: 22
-    help: |
-      The George N. Leighton Criminal Court is the Circuit Court of Cook County's County Department Criminal Division. It covers the **City of Chicago**.
----
- #  if cook_district == 15:
- #    court_house_address = "Daley Center, 50 W. Washington Street, Chicago, IL 60602"
- #  elif cook_district == 16:
- #    court_house_address = "5600 Old Orchard Road, Skokie, IL 60077"
- #  elif cook_district == 17:
- #    court_house_address = "2121 Euclid Avenue, Rolling Meadows, IL 60008"
- #  elif cook_district == 18:
- #    court_house_address = "1500 Maybrook Drive, Maywood, IL 60153"
- #  elif cook_district == 19:
- #    court_house_address = "10220 S. 76th Avenue, Bridgeview, IL 60455"
- #  elif cook_district == 20:
- #    court_house_address = "16501 South Kedzie Parkway, Markham, IL 60428"
- #  elif cook_district == 22:
- #    court_house_address = "George N. Leighton Criminal Court Building, 2600 S. California Avenue, Chicago, IL 60608"
----
-template: cook_district_help
-subject: |
-  **What if I am not sure?**
-content: |  
-  Visit **[Illinois Court Help](https://www.ilcourthelp.gov/)**, or you can call or text (833) 411-1121 for assistance.
----
-#I think there is a better way to handle this.
-depends on:
-  - cook_district
-  - filing_location.trial_court_index
-code: |
-
-  if filing_location.trial_court_index == "-1":
-    trial_court = court_list.as_court('trial_court', cook_district)
-
-  else:
-    trial_court = court_list.as_court('trial_court', filing_location.trial_court_index)
-
-    
-  court_name = str(trial_court.name)
-  court_street_address = str(trial_court.address.address)
-  court_city = str(trial_court.address.city)
-  court_state = str(trial_court.address.state)
-  court_zip = str(trial_court.address.zip)
-  court_house_address = court_name + ", " + court_street_address + ", " + court_city + ", " + court_state + " " + court_zip
----
-#id: hearing courtroom
-#question: |
-#  What courtroom have you been assigned?
+#  Providing notice
 #subquestion: |
-#  If you have not been assigned a courtroom yet, you can leave this blank.
-#fields: 
-#  - Courtroom: hearing_courtroom
-#    required: False
+#  You must tell the State's Attorney in ${end_in_county(filing_county)} about your *Motion* and your court hearing. This is done by a form called a *Notice of Motion to Vacate & Expunge Eligible Cannabis Convictions*.
+#
+#  The next questions will help fill out this *Notice*.
+#
+#  The court clerk will deliver a copy of your *Motion* and the *Notice* to the State's Attorney.
 ---
 #Will need to add information for how to find this info, at least for the most populous counties.
-#Removed this text from subquestion: ${end_in_county(filing_location.county)}'s State's Attorney may be listed in this [**Directory of State's Attorneys**](https://www.ilsaap.org/pdfs/saodirectory.pdf).
-id: states attorney address
-question: |
-  What is the address of ${end_in_county(filing_location.county)}'s state's attorney?
-subquestion: | 
-  You should be able to find this address on the Internet. You can click [**Illinois ${end_in_county(filing_location.county)} State's Attorney address**](https://www.google.com/search?q=${filing_location.county}+county+illinois+state%27s+attorney%27s+office) to search for it using Google.
-  
-  If you do not know this now, you can add it to your forms later. You will need to add the State's Attorney's address before you file your forms.
-fields:
-  - Street address: states_attorney_address.address
-    address autocomplete: True
-    required: False
-  - Address line 2: states_attorney_address.unit
-    required: False
-  - City: states_attorney_address.city
-    required: False
-  - State: states_attorney_address.state
-    required: False
-    code: |
-      states_list() 
-  - ZIP code: states_attorney_address.zip
-    required: False
+#Removed this text from subquestion: ${end_in_county(filing_county)}'s State's Attorney may be listed in this [**Directory of State's Attorneys**](https://www.ilsaap.org/pdfs/saodirectory.pdf).
+#id: states attorney address
+#question: |
+#  What is the address of ${end_in_county(filing_county)}'s state's attorney?
+#subquestion: | 
+#  You should be able to find this address on the Internet. You can click [**Illinois ${end_in_county(filing_county)} State's Attorney address**](https://www.google.com/search?q=${filing_county}+county+illinois+state%27s+attorney%27s+office) to search for it using Google.
+#  
+#  If you do not know this now, you can add it to your forms later. You will need to add the State's Attorney's address before you file your forms.
+#fields:
+#  - Street address: states_attorney_address.address
+#    address autocomplete: True
+#    required: False
+#  - Address line 2: states_attorney_address.unit
+#    required: False
+#  - City: states_attorney_address.city
+#    required: False
+#  - State: states_attorney_address.state
+#    required: False
+#    code: |
+#      states_list() 
+#  - ZIP code: states_attorney_address.zip
+#    required: False
 ---
 #id: new case number
 #question: |
@@ -1215,25 +898,57 @@ fields:
 #      is: True
 #    maxlength: 20
 ---
-id: fee waiver check
-question: |
-  Do you want to ask the court clerk to waive your fees?
-subquestion: |
-  Courts often ask that you pay money when you file forms. However, you have the option to request that the court not make you pay fees. You can use ILAO's [**Fee waiver Easy Form**](https://www.illinoislegalaid.org/legal-information/fee-waiver) to fill out your fee waiver request.
-  
-  If you click **Yes**, you will have to include a fee waiver request with your cannabis expungement forms. 
-fields:
-  - no label: fee_waiver_check
-    datatype: yesnoradio
+#Add this to a whats next page if one is added.
+#id: fee waiver info
+#continue button field: fee_waiver_info
+#question: |
+#  Fee waiver
+#subquestion: |
+#  You can use ILAO's [**Fee waiver Easy Form**](https://www.illinoislegalaid.org/node/30831) to fill out your fee waiver request.
+#  
+#  You should include your request for fee waiver with your cannabis expungement forms when you file them with the court.
 ---
-id: fee waiver info
-continue button field: fee_waiver_info
+id: e-signature
 question: |
-  Fee waiver
+  Do you want to add your e-signature to your forms?
+subquestion: |  
+  This program can put "**/s/ ${users[0].name_full()}**" where you would sign your name. The court will accept this as your signature.
+
+  If you do not add your **{e-signature}** now, you must sign your paper forms before you file them.
+
+  <div class="alert alert-info ilao-info" role="alert">
+    <h6 class="alert-heading">What it means to sign your forms</h6>
+    <p>By signing the <i>Motion To Vacate & Expunge Eligible Cannabis Convictions</i>, you are certifying that:</p>
+    <p><ul>
+      <li>You read the documents,</li>
+      <li>You have been informed and believe they are true and correct, and</li>
+      <li>You are not filing them to cause delay or for another bad reason.</li>
+    </ul></p>
+  <p>See the <a href="https://ilcourtsaudio.blob.core.windows.net/antilles-resources/resources/9ce1fce9-895f-463e-b87d-f9b7631f8fde/Rule%20137.pdf"><b>Illinois Supreme Court Rule 137</b></a> for more information.</p>
+  </div>
+fields:
+  - "Add e-signature?": e_signature
+    datatype: yesnoradio
+terms:
+  - "e-signature": |
+      An e-signature is an electronic signature. It is a digital version of a signature that has the same effect as a hand-written signature.
+---
+id: next steps
+continue button field: next_steps
+question: |
+  Next steps
 subquestion: |
-  You can use ILAO's [**Fee waiver Easy Form**](https://www.illinoislegalaid.org/legal-information/fee-waiver) to fill out your fee waiver request.
+  After you download your forms, you must file them with the court. This program **does not file** your forms for you. To learn about the filing process, see ILAO's [**During the expungement or sealing court process FAQ**](https://www.illinoislegalaid.org/node/185996).
+
+  You may have to pay a fee to file your forms with the court. There may also be an Illinois State Police processing fee to process your expungement or sealing court order. The Circuit Clerk collects this fee with the filing fee.
+
+  **Note:** If you cannot afford the Circuit Clerk filing fee or the Illinois State Police processing fee, you can ask the court to waive those fees. You can use ILAO's [**Fee waiver Easy Form**](https://www.illinoislegalaid.org/node/30831) to make forms to ask the court to file for free or at a reduced cost. You should include your request for fee waiver with your cannabis expungement forms when you file them with the court.
+
+  After you file your forms and get a court date, you may need to go to court for a court date in front of a judge. Some counties schedule a court date right away, but others will only schedule a court date if there is an objection to your *Motion*.
   
-  You should include your request for fee waiver with your cannabis expungement forms when you file them with the court.
+  Finally, the court will decide on your *Motion*. To learn about what happens after the court makes its decision, read ILAO's [**After your expungement or sealing case is decided FAQ**](https://www.illinoislegalaid.org/node/186001).
+  
+  You can read the instructions you can download on an upcoming screen to learn more about what's next and how to get additional help.
 ---
 id: user birthdate
 question: |
@@ -1338,7 +1053,7 @@ fields:
       This email address will appear on your court forms. Be sure to check 
       this email daily, otherwise you may miss important information about 
       your case.
-    show if: x.has_email_address      
+    show if: users[0].has_email_address      
   - Email address: users[0].email    
     datatype: email
     show if: 
@@ -1347,44 +1062,13 @@ fields:
 validation code: |
   if (not showifdef('users[0].phone_number') and \
       (users[0].has_email_address == False)):
-    validation_error(word("You need to provide at least one contact method."), field="users[0].other_contact_method")
+    validation_error(word("You need to provide at least one contact method."), field="users[0].has_email_address")
 ---
 template: contact_info_help
 subject: |
   **Why do I need to include this?**
 content: |  
   The court must be able to reach you, so you need to include some contact information.
----
-#Check how much space the form provides and how much can fit.
-id: missed opportunities
-question: |
-  What opportunities have you missed because of your cannabis conviction records?
-subquestion: |
-  This is where you can write about how your criminal record and cannabis convictions have hurt you. If you have been denied a job or housing, you can mention that here.
-
-  ${collapse_template(opportunities_help)}
-  
-  The form has space for about 24 lines of text, or about 1,350 characters. If you need more space, write it down and attach it to your Motion.
-fields:
-  - Missed opportunities: missed_opportunities
-    input type: area
-    rows: 16
-    maxlength: 1350
----
-template: opportunities_help
-subject: |
-  **How should I describe my missed opportunities?**
-content: |
-  Here are some examples:
-
-  * I applied for a job in the cannabis industry and I was denied my Agent Identification Card because of my criminal record.
-  * I received an offer for a job position, but after a criminal background check the offer was rescinded because of my criminal record.
-  
-  **If you have been denied housing due to your criminal record**, it is important for the court to know specific examples where you have been denied housing. Helpful information can include the approximate date of denial, location/name of building, and how it affected you. Here is an example:
-
-  * In April 2020, I applied for housing with Oak Apartments in Chicago, and the manager told me they could not allow me to live there due to my criminal record. This apartment was in a good neighborhood and was affordable for my family, but we were forced to move into my sister’s home instead.
-
-  Attach any documentation of your housing denial, which can include: a letter from the landlord or management company that denied you housing and the background check that showed your conviction.
 ---
 template: signature_help
 subject: |
@@ -1409,7 +1093,8 @@ code: |
     if nested_cap < 6:
       if person.qualified == True:
         if person.other_name_check == False:
-          alternate_names_list.append(person.alternate_name)
+          person.alternate_name.name.first
+          alternate_names_list.append(person.alternate_name.name_full())
           nested_cap += 1
   list_those_names = True
 ---
@@ -1435,7 +1120,7 @@ code: |
 #This code block runs at the end of the interview, generating variables used in the templates.
 reconsider: True
 code: |
-  #There are fields in a template where the user enters how much time has passed since their most recent conviction and their age upon their most recent arrest. arrest_time_storage and conviction_time_storage will be used to calculate that. these initial values are intended to get replaced by values based on the arrest and conviction dates from the qualified_convictions list.
+  #There are fields in a template where the user enters how much time has passed since their most recent conviction and their age upon their most recent arrest. arrest_time_storage and conviction_time_storage will be used to calculate that. These initial values are intended to get replaced by values based on the arrest and conviction dates from the qualified_convictions list.
   arrest_time_storage = date_difference(starting=users[0].birthdate, ending=users[0].birthdate)
   conviction_time_storage = date_difference(starting='1/1/1901', ending=today())
   #There are checkboxes to mark whether any of the convictions are a misdemeanor or a felony. These variables start as False, but will be set to true if any of the convictions are a misdemeanor or a felony, respectively.
@@ -1461,7 +1146,7 @@ code: |
     elif person.type == "felony":
       any_felonies = True
     #number_for_form is a variable that contains either just the case number or the case number & municipal number presented cleanly. As of this writing--Nov 6 2023--we are planning to check in with a SME on the language we use here.
-    if person.municipal_number == "":
+    if filing_county != "Cook" or person.municipal_number == "":
       person.number_for_form = person.case_number
     elif person.municipal_number != "":
       #person.number_for_form = "Case: "
@@ -1487,11 +1172,11 @@ event: get_docs_screen
 question: |
   Download
 subquestion: |
-  Your forms are ready. View and download your forms below. Click **Make changes** to fix any mistakes.
+  Your forms are ready. View and download your forms below. Click **:edit: Make changes** to fix any mistakes.
   
-  The Instructions page has important information. You can read it to find out what to do next.
-  
-  If you have cannabis convictions in another county, you can restart this program to make additional forms for them after downloading these forms.
+  Read the instructions for next steps on how to use the forms and follow up on your *Motion*.
+
+  This program **does not file** your forms with the court. You will need to do this yourself. Learn about [**e-filing in Illinois**](https://www.illinoiscourts.gov/eservices/information-for-filers-without-lawyers).
   
   ${ action_button_html(url_action('review_answers'), label=':edit: Make changes', color='success', size="md") }
 
@@ -1501,7 +1186,7 @@ subquestion: |
 
   ${ al_user_bundle.send_button_html(show_editable_checkbox=False) }
   
-  **Note:** This program does **not** file your forms. You will need to do this yourself.
+  **Note:** This program **does not file** your forms with the court. Learn about [**e-filing in Illinois**](https://www.illinoiscourts.gov/eservices/information-for-filers-without-lawyers).
 
   Thank you for using ILAO Easy Forms!
 under: |
@@ -1523,37 +1208,38 @@ content: |
   
   [Illinois Legal Aid Online](https://www.illinoislegalaid.org)
 ---
-#Reminder: set up two orders if more than 18 convictions
----
 objects:
   - instructions: ALDocument.using(title="Instructions", filename="instructions.pdf", has_addendum=False)
   - motion: ALDocument.using(title="Motion to vacate and expunge", filename="motion_to_vacate.pdf", has_addendum=False)
   - notice: ALDocument.using(title="Notice of court date", filename="notice_of_court_date.pdf", has_addendum=False)
   - order: ALDocument.using(title="Order", filename="order.pdf", has_addendum=False)
-  - additional_convictions: ALDocument.using(title="Additional convictions", filename="additional_convictions.pdf", has_addendum=False)
   - additional_notice: ALDocument.using(title="Additional notice", filename="additional_notice.pdf", has_addendum=False)
   - additional_order: ALDocument.using(title="Additional order", filename="additional_order.pdf", has_addendum=False)
+---
+generic object: ALIndividual
+objects:
+  - x.additional_convictions: ALDocument.using(title="Additional convictions", filename="additional_convictions.pdf", has_addendum=False)
+  - x.order: ALDocument.using(title="Order", filename="order.pdf", has_addendum=False)
+---
+objects:
+  - list_bundle: ALDocumentBundle.using(elements=[], title="Additional convictions", filename="additional_convictions.pdf", has_addendum=False)
+  - order_bundle: ALDocumentBundle.using(elements=[], title="Order", filename="order.pdf", has_addendum=False)
 ---
 code: |
   instructions.enabled = True
   motion.enabled = True
-  notice.enabled = True
-  order.enabled = True
-  additional_convictions.enabled = False
-  additional_notice.enabled = False
+  #Notice enabled is set to False because the form was removed from the suite. The other code is kept so that old answer sets can still be used.
+  notice.enabled = False
+  list_bundle.enabled = True
+  order_bundle.enabled = True
   additional_order.enabled = False
-  
-  if qualified_count_check > 18:
-    additional_convictions.enabled = True
-    additional_notice.enabled = True
-    additional_order.enabled = True
 ---
 objects:
-  - al_user_bundle: ALDocumentBundle.using(elements=[instructions, cannabis_expungement_motion_bundle, cannabis_expungement_notice_bundle, cannabis_expungement_order_bundle], filename="cannabis_expungement.pdf", title="All forms")
-  - al_court_bundle: ALDocumentBundle.using(elements=[instructions, cannabis_expungement_motion_bundle, cannabis_expungement_notice_bundle, cannabis_expungement_order_bundle], filename="cannabis_expungement.pdf", title="All forms")
+  - al_user_bundle: ALDocumentBundle.using(elements=[instructions, cannabis_expungement_motion_bundle, order_bundle], filename="cannabis_expungement.pdf", title="All forms")
+  - al_court_bundle: ALDocumentBundle.using(elements=[instructions, cannabis_expungement_motion_bundle, order_bundle], filename="cannabis_expungement.pdf", title="All forms")
 ---
 objects:
-  - cannabis_expungement_motion_bundle: ALDocumentBundle.using(elements=[motion, additional_convictions], filename="cannabis_expungement_motion_bundle.pdf", title="Motion", enabled=True)
+  - cannabis_expungement_motion_bundle: ALDocumentBundle.using(elements=[motion, list_bundle], filename="cannabis_expungement_motion_bundle.pdf", title="Motion", enabled=True)
   - cannabis_expungement_notice_bundle: ALDocumentBundle.using(elements=[notice, additional_notice], filename="cannabis_expungement_notice_bundle.pdf", title="Notice", enabled=True)
   - cannabis_expungement_order_bundle: ALDocumentBundle.using(elements=[order, additional_order], filename="cannabis_expungement_order_bundle.pdf", title="Order", enabled=True)
 ---
@@ -1575,389 +1261,191 @@ attachment:
   editable: False
   pdf template file: CXP_Motion_to_Vacate_and_Expunge.pdf
   fields:
-      - "filing_county_without_county": ${filing_location.county.upper()}
+      - "filing_county_without_county": ${capitalize(filing_county)}
       - "user_name": ${users[0].name_full()}
-      - "additional_names": ${alternate_names_list.full_names()}
+      - "user_name_2": ${users[0].name_full()}
+      - "additional_names": ${comma_and_list(alternate_names_list)}
       - "new_case_number": ${""}
       - "user_birth": ${users[0].birthdate}
       - "user_race": ${users[0].other_race if users[0].race == "Other" else users[0].race}
       - "user_gender": ${users[0].other_gender if users[0].gender == "Other" else users[0].gender}
-      - "case_number_one": ${qualified_convictions[0].number_for_form}
-      - "case_number_two": ${qualified_convictions[1].number_for_form}
-      - "case_number_three": ${qualified_convictions[2].number_for_form}
-      - "case_number_four": ${qualified_convictions[3].number_for_form}
-      - "case_number_five": ${qualified_convictions[4].number_for_form}
-      - "case_number_six": ${qualified_convictions[5].number_for_form}
-      - "case_number_seven": ${qualified_convictions[6].number_for_form}
-      - "case_number_eight": ${qualified_convictions[7].number_for_form}
-      - "case_number_nine": ${qualified_convictions[8].number_for_form}
-      - "case_number_ten": ${qualified_convictions[9].number_for_form}
-      - "case_number_eleven": ${qualified_convictions[10].number_for_form}
-      - "case_number_twelve": ${qualified_convictions[11].number_for_form}
-      - "case_number_thirteen": ${qualified_convictions[12].number_for_form}
-      - "case_number_fourteen": ${qualified_convictions[13].number_for_form}
-      - "case_number_fifteen": ${qualified_convictions[14].number_for_form}
-      - "case_number_sixteen": ${qualified_convictions[15].number_for_form}
-      - "case_number_seventeen": ${qualified_convictions[16].number_for_form}
-      - "case_number_eighteen": ${qualified_convictions[17].number_for_form}
+      - "case_number_1": ${qualified_convictions[0].number_for_form}
+      - "case_number_2": ${qualified_convictions[1].number_for_form}
+      - "case_number_3": ${qualified_convictions[2].number_for_form}
+      - "case_number_4": ${qualified_convictions[3].number_for_form}
+      - "case_number_5": ${qualified_convictions[4].number_for_form}
+      - "case_number_6": ${qualified_convictions[5].number_for_form}
+      - "case_number_7": ${qualified_convictions[6].number_for_form}
+      - "case_number_8": ${qualified_convictions[7].number_for_form}
+      - "case_number_9": ${qualified_convictions[8].number_for_form}
+      - "case_number_10": ${qualified_convictions[9].number_for_form}
+      - "case_number_11": ${qualified_convictions[10].number_for_form}
+      - "case_number_12": ${qualified_convictions[11].number_for_form}
+      - "case_number_13": ${qualified_convictions[12].number_for_form}
+      - "case_number_14": ${qualified_convictions[13].number_for_form}
+      - "case_number_15": ${qualified_convictions[14].number_for_form}
+      - "case_number_16": ${qualified_convictions[15].number_for_form}
+      - "case_number_17": ${qualified_convictions[16].number_for_form}
+      - "case_number_18": ${qualified_convictions[17].number_for_form}
+      - "case_number_19": ${qualified_convictions[18].number_for_form}
+      - "case_number_20": ${qualified_convictions[19].number_for_form}
+      - "case_number_21": ${qualified_convictions[20].number_for_form}
+      - "case_number_22": ${qualified_convictions[21].number_for_form}
+      - "case_number_23": ${qualified_convictions[22].number_for_form}
+      - "case_number_24": ${qualified_convictions[23].number_for_form}
+      - "case_number_25": ${qualified_convictions[24].number_for_form}
+      - "over_25_check": ${True if num_qualified > 25 else False}
+      - "over_25_text": ${"I have listed additional case numbers on the Additional Cannabis Convictions forms." if num_qualified > 25 else ""}
       - "any_misdemeanors": ${any_misdemeanors}
       - "any_felonies": ${any_felonies}
       - "before_june": ${True}
       - "completed_sentences": ${True}
-      - "ask_to_expunge": ${True}
       - "agency_one": ${qualified_convictions[0].agency}
       - "agency_two": ${qualified_convictions[1].agency}
       - "agency_three": ${qualified_convictions[2].agency}
       - "agency_four": ${qualified_convictions[3].agency}
       - "agency_five": ${qualified_convictions[4].agency}
-      - "agency_six": ${qualified_convictions[5].agency}
-      - "agency_seven": ${qualified_convictions[6].agency}
-      - "agency_eight": ${qualified_convictions[7].agency}
-      - "agency_nine": ${qualified_convictions[8].agency}
-      - "agency_ten": ${qualified_convictions[9].agency}
-      - "agency_eleven": ${qualified_convictions[10].agency}
-      - "agency_twelve": ${qualified_convictions[11].agency}
-      - "agency_thirteen": ${qualified_convictions[12].agency}
-      - "agency_fourteen": ${qualified_convictions[13].agency}
-      - "agency_fifteen": ${qualified_convictions[14].agency}
-      - "agency_sixteen": ${qualified_convictions[15].agency}
-      - "agency_seventeen": ${qualified_convictions[16].agency}
-      - "agency_eighteen": ${qualified_convictions[17].agency}
       - "misdemeanor_one": ${True if qualified_convictions[0].type == "misdemeanor" else False}
       - "misdemeanor_two": ${True if qualified_convictions[1].type == "misdemeanor" else False}
       - "misdemeanor_three": ${True if qualified_convictions[2].type == "misdemeanor" else False}
       - "misdemeanor_four": ${True if qualified_convictions[3].type == "misdemeanor" else False}
       - "misdemeanor_five": ${True if qualified_convictions[4].type == "misdemeanor" else False}
-      - "misdemeanor_six": ${True if qualified_convictions[5].type == "misdemeanor" else False}
-      - "misdemeanor_seven": ${True if qualified_convictions[6].type == "misdemeanor" else False}
-      - "misdemeanor_eight": ${True if qualified_convictions[7].type == "misdemeanor" else False}
-      - "misdemeanor_nine": ${True if qualified_convictions[8].type == "misdemeanor" else False}
-      - "misdemeanor_ten": ${True if qualified_convictions[9].type == "misdemeanor" else False}
-      - "misdemeanor_eleven": ${True if qualified_convictions[10].type == "misdemeanor" else False}
-      - "misdemeanor_twelve": ${True if qualified_convictions[11].type == "misdemeanor" else False}
-      - "misdemeanor_thirteen": ${True if qualified_convictions[12].type == "misdemeanor" else False}
-      - "misdemeanor_fourteen": ${True if qualified_convictions[13].type == "misdemeanor" else False}
-      - "misdemeanor_fifteen": ${True if qualified_convictions[14].type == "misdemeanor" else False}
-      - "misdemeanor_sixteen": ${True if qualified_convictions[15].type == "misdemeanor" else False}
-      - "misdemeanor_seventeen": ${True if qualified_convictions[16].type == "misdemeanor" else False}
-      - "misdemeanor_eighteen": ${True if qualified_convictions[17].type == "misdemeanor" else False}
       - "felony_one": ${True if qualified_convictions[0].type == "felony" else False}
       - "felony_two": ${True if qualified_convictions[1].type == "felony" else False}
       - "felony_three": ${True if qualified_convictions[2].type == "felony" else False}
       - "felony_four": ${True if qualified_convictions[3].type == "felony" else False}
       - "felony_five": ${True if qualified_convictions[4].type == "felony" else False}
-      - "felony_six": ${True if qualified_convictions[5].type == "felony" else False}
-      - "felony_seven": ${True if qualified_convictions[6].type == "felony" else False}
-      - "felony_eight": ${True if qualified_convictions[7].type == "felony" else False}
-      - "felony_nine": ${True if qualified_convictions[8].type == "felony" else False}
-      - "felony_ten": ${True if qualified_convictions[9].type == "felony" else False}
-      - "felony_eleven": ${True if qualified_convictions[10].type == "felony" else False}
-      - "felony_twelve": ${True if qualified_convictions[11].type == "felony" else False}
-      - "felony_thirteen": ${True if qualified_convictions[12].type == "felony" else False}
-      - "felony_fourteen": ${True if qualified_convictions[13].type == "felony" else False}     
-      - "felony_fifteen": ${True if qualified_convictions[14].type == "felony" else False}
-      - "felony_sixteen": ${True if qualified_convictions[15].type == "felony" else False}
-      - "felony_seventeen": ${True if qualified_convictions[16].type == "felony" else False}
-      - "felony_eighteen": ${True if qualified_convictions[17].type == "felony" else False}
       - "arrest_date_one": ${qualified_convictions[0].arrest_date}
       - "arrest_date_two": ${qualified_convictions[1].arrest_date}
       - "arrest_date_three": ${qualified_convictions[2].arrest_date}
       - "arrest_date_four": ${qualified_convictions[3].arrest_date}
       - "arrest_date_five": ${qualified_convictions[4].arrest_date}
-      - "arrest_date_six": ${qualified_convictions[5].arrest_date}
-      - "arrest_date_seven": ${qualified_convictions[6].arrest_date}
-      - "arrest_date_eight": ${qualified_convictions[7].arrest_date}
-      - "arrest_date_nine": ${qualified_convictions[8].arrest_date}
-      - "arrest_date_ten": ${qualified_convictions[9].arrest_date}
-      - "arrest_date_eleven": ${qualified_convictions[10].arrest_date}
-      - "arrest_date_twelve": ${qualified_convictions[11].arrest_date}
-      - "arrest_date_thirteen": ${qualified_convictions[12].arrest_date}
-      - "arrest_date_fourteen": ${qualified_convictions[13].arrest_date}
-      - "arrest_date_fifteen": ${qualified_convictions[14].arrest_date}
-      - "arrest_date_sixteen": ${qualified_convictions[15].arrest_date}
-      - "arrest_date_seventeen": ${qualified_convictions[16].arrest_date}
-      - "arrest_date_eighteen": ${qualified_convictions[17].arrest_date}
-      - "additional_convictions": ${True if qualified_count_check > 18 else False}
-      - "current_age": ${ users[0].age_in_years()}
-      - "age_at_last_arrest": ${ int(arrest_time_storage.years)}
-      - "years_since_conviction": ${int(conviction_time_storage.years) if int(conviction_time_storage.years) != 0 else ""}
-      - "months_since_conviction": ${""}
-      - "missed_opportunities": ${missed_opportunities}
+      - "additional_convictions": ${True if num_qualified > 5 else False}
       - "signature_date": ${ today() if e_signature == True else ""}
       - "e_signature": ${ users[0].name_full() if e_signature == True else ""}
-      - "user_street": ${ users[0].address.line_one(bare=True)}
-      - "user_csz": ${users[0].address.line_two()}
+      - "user_address": ${ users[0].address.on_one_line(bare=True)}
       - "user_phone": ${phone_number_formatted(users[0].phone_number)}
       - "user_email": ${users[0].email if users[0].has_email_address == True else ""}   
+      - "for_self": ${True}
 ---
+generic object: ALIndividual
 attachment:
-  variable name: notice[i]
-  name: notice
-  filename: notice
-  skip undefined: True
-  editable: False
-  pdf template file: CXP_Notice_of_Court_Date_for_Motion.pdf
-  fields:
-      - "filing_county_without_county": ${filing_location.county.upper()}
-      - "filing_county_without_county_lower": ${filing_location.county}
-      - "user_name": ${users[0].name_full()}
-      - "fee_waiver": ${fee_waiver_check}
-      - "additional_names": ${alternate_names_list.full_names()}
-      - "new_case_number": ${""}
-      - "user_birth": ${users[0].birthdate}
-      - "user_race": ${users[0].other_race if users[0].race == "Other" else users[0].race}
-      - "user_gender": ${users[0].other_gender if users[0].gender == "Other" else users[0].gender}
-      - "states_attorney_address": ${states_attorney_address.on_one_line(bare=True)}
-      - "case_number_one": ${qualified_convictions[0].number_for_form}
-      - "case_number_two": ${qualified_convictions[1].number_for_form}
-      - "case_number_three": ${qualified_convictions[2].number_for_form}
-      - "case_number_four": ${qualified_convictions[3].number_for_form}
-      - "case_number_five": ${qualified_convictions[4].number_for_form}
-      - "case_number_six": ${qualified_convictions[5].number_for_form}
-      - "case_number_seven": ${qualified_convictions[6].number_for_form}
-      - "case_number_eight": ${qualified_convictions[7].number_for_form}
-      - "case_number_nine": ${qualified_convictions[8].number_for_form}
-      - "case_number_ten": ${qualified_convictions[9].number_for_form}
-      - "case_number_eleven": ${qualified_convictions[10].number_for_form}
-      - "case_number_twelve": ${qualified_convictions[11].number_for_form}
-      - "case_number_thirteen": ${qualified_convictions[12].number_for_form}
-      - "case_number_fourteen": ${qualified_convictions[13].number_for_form}
-      - "case_number_fifteen": ${qualified_convictions[14].number_for_form}
-      - "case_number_sixteen": ${qualified_convictions[15].number_for_form}
-      - "case_number_seventeen": ${qualified_convictions[16].number_for_form}
-      - "case_number_eighteen": ${qualified_convictions[17].number_for_form}
-      - "additional_convictions": ${True if qualified_count_check > 18 else False}
-      - "hearing_date": ${""}
-      - "hearing_time": ${"" }
-      - "hearing_am": ${False}
-      - "hearing_pm": ${False}
-      - "hearing_courtroom": ${"" }
-      - "hearing_address":  ${court_house_address}
-      - "e_signature": ${ users[0].name_full() if e_signature == True else ""}
-      - "signature_date": ${ today() if e_signature == True else ""}
-      - "user_street": ${ users[0].address.line_one(bare=True)}
-      - "user_csz": ${users[0].address.line_two()}
-      - "user_phone": ${phone_number_formatted(users[0].phone_number)}
-      - "user_email": ${users[0].email if users[0].has_email_address == True else ""}
----
-attachment:
-  variable name: order[i]
+  variable name: x.order[i]
   name: order
   filename: order
   skip undefined: True
   editable: False
   pdf template file: CXP_Order_Granting_or_Denying_Motion.pdf
   fields:
-      - "filing_county_without_county": ${filing_location.county.upper()}
+      - "filing_county_without_county": ${capitalize(filing_county)}
       - "user_name": ${users[0].name_full()}
-      - "additional_names": ${alternate_names_list.full_names()}
+      - "user_name_2": ${users[0].name_full()}
+      - "additional_names": ${comma_and_list(alternate_names_list)}
       - "new_case_number": ${""}
       - "user_birth": ${users[0].birthdate}
       - "user_race": ${users[0].other_race if users[0].race == "Other" else users[0].race}
       - "user_gender": ${users[0].other_gender if users[0].gender == "Other" else users[0].gender}
-      - "case_number_one": ${qualified_convictions[0].number_for_form}
-      - "case_number_two": ${qualified_convictions[1].number_for_form}
-      - "case_number_three": ${qualified_convictions[2].number_for_form}
-      - "case_number_four": ${qualified_convictions[3].number_for_form}
-      - "case_number_five": ${qualified_convictions[4].number_for_form}
-      - "case_number_six": ${qualified_convictions[5].number_for_form}
-      - "case_number_seven": ${qualified_convictions[6].number_for_form}
-      - "case_number_eight": ${qualified_convictions[7].number_for_form}
-      - "case_number_nine": ${qualified_convictions[8].number_for_form}
-      - "case_number_ten": ${qualified_convictions[9].number_for_form}
-      - "case_number_eleven": ${qualified_convictions[10].number_for_form}
-      - "case_number_twelve": ${qualified_convictions[11].number_for_form}
-      - "case_number_thirteen": ${qualified_convictions[12].number_for_form}
-      - "case_number_fourteen": ${qualified_convictions[13].number_for_form}
-      - "case_number_fifteen": ${qualified_convictions[14].number_for_form}
-      - "case_number_sixteen": ${qualified_convictions[15].number_for_form}
-      - "case_number_seventeen": ${qualified_convictions[16].number_for_form}
-      - "case_number_eighteen": ${qualified_convictions[17].number_for_form}
-      - "user_address_one": ${ users[0].address.line_one(bare=True)}
-      - "user_address_two": ${users[0].address.line_two()}
+      - "case_number_1": ${qualified_convictions[x.index_for_order].number_for_form}
+      - "case_number_2": ${qualified_convictions[x.index_for_order+1].number_for_form}
+      - "case_number_3": ${qualified_convictions[x.index_for_order+2].number_for_form}
+      - "case_number_4": ${qualified_convictions[x.index_for_order+3].number_for_form}
+      - "case_number_5": ${qualified_convictions[x.index_for_order+4].number_for_form}
+      - "case_number_6": ${qualified_convictions[x.index_for_order+5].number_for_form}
+      - "case_number_7": ${qualified_convictions[x.index_for_order+6].number_for_form}
+      - "case_number_8": ${qualified_convictions[x.index_for_order+7].number_for_form}
+      - "case_number_9": ${qualified_convictions[x.index_for_order+8].number_for_form}
+      - "case_number_10": ${qualified_convictions[x.index_for_order+9].number_for_form}
+      - "case_number_11": ${qualified_convictions[x.index_for_order+10].number_for_form}
+      - "case_number_12": ${qualified_convictions[x.index_for_order+11].number_for_form}
+      - "case_number_13": ${qualified_convictions[x.index_for_order+12].number_for_form}
+      - "case_number_14": ${qualified_convictions[x.index_for_order+13].number_for_form}
+      - "case_number_15": ${qualified_convictions[x.index_for_order+14].number_for_form}
+      - "case_number_16": ${qualified_convictions[x.index_for_order+15].number_for_form}
+      - "case_number_17": ${qualified_convictions[x.index_for_order+16].number_for_form}
+      - "case_number_18": ${qualified_convictions[x.index_for_order+17].number_for_form}
+      - "case_number_19": ${qualified_convictions[x.index_for_order+18].number_for_form}
+      - "case_number_20": ${qualified_convictions[x.index_for_order+19].number_for_form}
+      - "user_address": ${ users[0].address.on_one_line(bare=True)}
       - "user_phone": ${phone_number_formatted(users[0].phone_number)}
-      - "user_email": ${users[0].email if users[0].has_email_address == True else ""}
+      - "user_email": ${users[0].email if users[0].has_email_address == True else ""} 
 ---
+reconsider: True
+code: |
+  elements_for_list_bundle = []
+  elements_for_order_bundle = []
+  for index, case in enumerate(qualified_convictions):
+    if index == 0 or index % 20 == 0:
+      case.index_for_order = index
+      case.order.enabled = True
+      elements_for_order_bundle.append(case.order)
+    if index == 5 or (index > 5 and (index + 1) % 8 == 6):
+      case.index_for_additional = index
+      case.additional_convictions.enabled = True
+      elements_for_list_bundle.append(case.additional_convictions)
+  list_bundle.elements = elements_for_list_bundle
+  order_bundle.elements = elements_for_order_bundle
+  refresh_bundles = True
+---
+generic object: ALIndividual
 attachment:
-  variable name: additional_convictions[i]
+  variable name: x.additional_convictions[i]
   name: additional_convictions
   filename: additional_convictions
   skip undefined: True
   editable: False
   pdf template file: CXP_Additional_Cannabis_Convictions.pdf
   fields:
-      - "filing_county_without_county": ${filing_location.county.upper()}
-      - "user_name": ${users[0].name_full()}
-      - "additional_names": ${alternate_names_list.full_names()}
+      - "filing_county_without_county": ${capitalize(filing_county)}
+      - "user_name_1": ${users[0].name_full()}
+      - "user_name_2": ${users[0].name_full()}
+      - "additional_names": ${comma_and_list(alternate_names_list)}
       - "new_case_number": ${""}
       - "user_birth": ${users[0].birthdate}
       - "user_race": ${users[0].other_race if users[0].race == "Other" else users[0].race}
       - "user_gender": ${users[0].other_gender if users[0].gender == "Other" else users[0].gender}
-      - "case_number_nineteen": ${qualified_convictions[18].number_for_form}
-      - "case_number_twenty": ${qualified_convictions[19].number_for_form}
-      - "case_number_twentyone": ${qualified_convictions[20].number_for_form}
-      - "case_number_twentytwo": ${qualified_convictions[21].number_for_form}
-      - "case_number_twentythree": ${qualified_convictions[22].number_for_form}
-      - "case_number_twentyfour": ${qualified_convictions[23].number_for_form}
-      - "case_number_twentyfive": ${qualified_convictions[24].number_for_form}
-      - "case_number_twentysix": ${qualified_convictions[25].number_for_form}
-      - "case_number_twentyseven": ${qualified_convictions[26].number_for_form}
-      - "case_number_twentyeight": ${qualified_convictions[27].number_for_form}
-      - "case_number_twentynine": ${qualified_convictions[28].number_for_form}
-      - "case_number_thirty": ${qualified_convictions[29].number_for_form}
-      - "case_number_thirtyone": ${qualified_convictions[30].number_for_form}
-      - "case_number_thirtytwo": ${qualified_convictions[31].number_for_form}
-      - "case_number_thirtythree": ${qualified_convictions[32].number_for_form}
-      - "case_number_thirtyfour": ${qualified_convictions[33].number_for_form}
-      - "case_number_thirtyfive": ${qualified_convictions[34].number_for_form}
-      - "case_number_thirtysix": ${qualified_convictions[35].number_for_form}
-      - "ask_to_vacate": ${True}
-      - "agency_nineteen": ${qualified_convictions[18].agency}
-      - "agency_twenty": ${qualified_convictions[19].agency}
-      - "agency_twentyone": ${qualified_convictions[20].agency}
-      - "agency_twentytwo": ${qualified_convictions[21].agency}
-      - "agency_twentythree": ${qualified_convictions[22].agency}
-      - "agency_twentyfour": ${qualified_convictions[23].agency}
-      - "agency_twentyfive": ${qualified_convictions[24].agency}
-      - "agency_twentysix": ${qualified_convictions[25].agency}
-      - "agency_twentyseven": ${qualified_convictions[26].agency}
-      - "agency_twentyeight": ${qualified_convictions[27].agency}
-      - "agency_twentynine": ${qualified_convictions[28].agency}
-      - "agency_thirty": ${qualified_convictions[29].agency}
-      - "agency_thirtyone": ${qualified_convictions[30].agency}
-      - "agency_thirtytwo": ${qualified_convictions[31].agency}
-      - "agency_thirtythree": ${qualified_convictions[32].agency}
-      - "agency_thirtyfour": ${qualified_convictions[33].agency}
-      - "agency_thirtyfive": ${qualified_convictions[34].agency}
-      - "agency_thirtysix": ${qualified_convictions[35].agency}
-      - "misdemeanor_nineteen": ${True if qualified_convictions[18].type == "misdemeanor" else False}
-      - "misdemeanor_twenty": ${True if qualified_convictions[19].type == "misdemeanor" else False}
-      - "misdemeanor_twentyone": ${True if qualified_convictions[20].type == "misdemeanor" else False}
-      - "misdemeanor_twentytwo": ${True if qualified_convictions[21].type == "misdemeanor" else False}
-      - "misdemeanor_twentythree": ${True if qualified_convictions[22].type == "misdemeanor" else False}
-      - "misdemeanor_twentyfour": ${True if qualified_convictions[23].type == "misdemeanor" else False}
-      - "misdemeanor_twentyfive": ${True if qualified_convictions[24].type == "misdemeanor" else False}
-      - "misdemeanor_twentysix": ${True if qualified_convictions[25].type == "misdemeanor" else False}
-      - "misdemeanor_twentyseven": ${True if qualified_convictions[26].type == "misdemeanor" else False}
-      - "misdemeanor_twentyeight": ${True if qualified_convictions[27].type == "misdemeanor" else False}
-      - "misdemeanor_twentynine": ${True if qualified_convictions[28].type == "misdemeanor" else False}
-      - "misdemeanor_thirty": ${True if qualified_convictions[29].type == "misdemeanor" else False}
-      - "misdemeanor_thirtyone": ${True if qualified_convictions[30].type == "misdemeanor" else False}
-      - "misdemeanor_thirtytwo": ${True if qualified_convictions[31].type == "misdemeanor" else False}     
-      - "misdemeanor_thirtythree": ${True if qualified_convictions[32].type == "misdemeanor" else False}
-      - "misdemeanor_thirtyfour": ${True if qualified_convictions[33].type == "misdemeanor" else False}
-      - "misdemeanor_thirtyfive": ${True if qualified_convictions[34].type == "misdemeanor" else False}
-      - "misdemeanor_thirtysix": ${True if qualified_convictions[35].type == "misdemeanor" else False}
-      - "felony_nineteen": ${True if qualified_convictions[18].type == "felony" else False}
-      - "felony_twenty": ${True if qualified_convictions[19].type == "felony" else False}
-      - "felony_twentyone": ${True if qualified_convictions[20].type == "felony" else False}
-      - "felony_twentytwo": ${True if qualified_convictions[21].type == "felony" else False}
-      - "felony_twentythree": ${True if qualified_convictions[22].type == "felony" else False}
-      - "felony_twentyfour": ${True if qualified_convictions[23].type == "felony" else False}
-      - "felony_twentyfive": ${True if qualified_convictions[24].type == "felony" else False}
-      - "felony_twentysix": ${True if qualified_convictions[25].type == "felony" else False}
-      - "felony_twentyseven": ${True if qualified_convictions[26].type == "felony" else False}
-      - "felony_twentyeight": ${True if qualified_convictions[27].type == "felony" else False}
-      - "felony_twentynine": ${True if qualified_convictions[28].type == "felony" else False}
-      - "felony_thirty": ${True if qualified_convictions[29].type == "felony" else False}
-      - "felony_thirtyone": ${True if qualified_convictions[30].type == "felony" else False}
-      - "felony_thirtytwo": ${True if qualified_convictions[31].type == "felony" else False}     
-      - "felony_thirtythree": ${True if qualified_convictions[32].type == "felony" else False}
-      - "felony_thirtyfour": ${True if qualified_convictions[33].type == "felony" else False}
-      - "felony_thirtyfive": ${True if qualified_convictions[34].type == "felony" else False}
-      - "felony_thirtysix": ${True if qualified_convictions[35].type == "felony" else False}
-      - "arrest_date_nineteen": ${qualified_convictions[18].arrest_date}
-      - "arrest_date_twenty": ${qualified_convictions[19].arrest_date}
-      - "arrest_date_twentyone": ${qualified_convictions[20].arrest_date}
-      - "arrest_date_twentytwo": ${qualified_convictions[21].arrest_date}
-      - "arrest_date_twentythree": ${qualified_convictions[22].arrest_date}
-      - "arrest_date_twentyfour": ${qualified_convictions[23].arrest_date}
-      - "arrest_date_twentyfive": ${qualified_convictions[24].arrest_date}
-      - "arrest_date_twentysix": ${qualified_convictions[25].arrest_date}
-      - "arrest_date_twentyseven": ${qualified_convictions[26].arrest_date}
-      - "arrest_date_twentyeight": ${qualified_convictions[27].arrest_date}
-      - "arrest_date_twentynine": ${qualified_convictions[28].arrest_date}
-      - "arrest_date_thirty": ${qualified_convictions[29].arrest_date}
-      - "arrest_date_thirtyone": ${qualified_convictions[30].arrest_date}
-      - "arrest_date_thirtytwo": ${qualified_convictions[31].arrest_date}
-      - "arrest_date_thirtythree": ${qualified_convictions[32].arrest_date}
-      - "arrest_date_thirtyfour": ${qualified_convictions[33].arrest_date}
-      - "arrest_date_thirtyfive": ${qualified_convictions[34].arrest_date}
-      - "arrest_date_thirtysix": ${qualified_convictions[35].arrest_date}
+      - "case_number_6": ${qualified_convictions[x.index_for_additional].number_for_form}
+      - "case_number_7": ${qualified_convictions[x.index_for_additional+1].number_for_form}
+      - "case_number_8": ${qualified_convictions[x.index_for_additional+2].number_for_form}
+      - "case_number_9": ${qualified_convictions[x.index_for_additional+3].number_for_form}
+      - "case_number_10": ${qualified_convictions[x.index_for_additional+4].number_for_form}
+      - "case_number_11": ${qualified_convictions[x.index_for_additional+5].number_for_form}
+      - "case_number_12": ${qualified_convictions[x.index_for_additional+6].number_for_form}
+      - "case_number_13": ${qualified_convictions[x.index_for_additional+7].number_for_form}
+      - "agency_6": ${qualified_convictions[x.index_for_additional].agency}
+      - "agency_7": ${qualified_convictions[x.index_for_additional+1].agency}
+      - "agency_8": ${qualified_convictions[x.index_for_additional+2].agency}
+      - "agency_9": ${qualified_convictions[x.index_for_additional+3].agency}
+      - "agency_10": ${qualified_convictions[x.index_for_additional+4].agency}
+      - "agency_11": ${qualified_convictions[x.index_for_additional+5].agency}
+      - "agency_12": ${qualified_convictions[x.index_for_additional+6].agency}
+      - "agency_13": ${qualified_convictions[x.index_for_additional+7].agency}
+      - "misdemeanor_6": ${True if qualified_convictions[x.index_for_additional].type == "misdemeanor" else False}
+      - "misdemeanor_7": ${True if qualified_convictions[x.index_for_additional+1].type == "misdemeanor" else False}
+      - "misdemeanor_8": ${True if qualified_convictions[x.index_for_additional+2].type == "misdemeanor" else False}
+      - "misdemeanor_9": ${True if qualified_convictions[x.index_for_additional+3].type == "misdemeanor" else False}
+      - "misdemeanor_10": ${True if qualified_convictions[x.index_for_additional+4].type == "misdemeanor" else False}
+      - "misdemeanor_11": ${True if qualified_convictions[x.index_for_additional+5].type == "misdemeanor" else False}
+      - "misdemeanor_12": ${True if qualified_convictions[x.index_for_additional+6].type == "misdemeanor" else False}
+      - "misdemeanor_13": ${True if qualified_convictions[x.index_for_additional+7].type == "misdemeanor" else False}
+      - "felony_6": ${True if qualified_convictions[x.index_for_additional].type == "felony" else False}
+      - "felony_7": ${True if qualified_convictions[x.index_for_additional+1].type == "felony" else False}
+      - "felony_8": ${True if qualified_convictions[x.index_for_additional+2].type == "felony" else False}
+      - "felony_9": ${True if qualified_convictions[x.index_for_additional+3].type == "felony" else False}
+      - "felony_10": ${True if qualified_convictions[x.index_for_additional+4].type == "felony" else False}
+      - "felony_11": ${True if qualified_convictions[x.index_for_additional+5].type == "felony" else False}
+      - "felony_12": ${True if qualified_convictions[x.index_for_additional+6].type == "felony" else False}
+      - "felony_13": ${True if qualified_convictions[x.index_for_additional+7].type == "felony" else False}
+      - "arrest_date_6": ${qualified_convictions[x.index_for_additional].arrest_date}
+      - "arrest_date_7": ${qualified_convictions[x.index_for_additional+1].arrest_date}
+      - "arrest_date_8": ${qualified_convictions[x.index_for_additional+2].arrest_date}
+      - "arrest_date_9": ${qualified_convictions[x.index_for_additional+3].arrest_date}
+      - "arrest_date_10": ${qualified_convictions[x.index_for_additional+4].arrest_date}
+      - "arrest_date_11": ${qualified_convictions[x.index_for_additional+5].arrest_date}
+      - "arrest_date_12": ${qualified_convictions[x.index_for_additional+6].arrest_date}
+      - "arrest_date_13": ${qualified_convictions[x.index_for_additional+7].arrest_date}
       - "e_signature": ${ users[0].name_full() if e_signature == True else ""}
       - "signature_date": ${ today() if e_signature == True else ""}
-      - "user_street": ${ users[0].address.line_one(bare=True)}
-      - "user_csz": ${users[0].address.line_two()}
-      - "user_phone": ${phone_number_formatted(users[0].phone_number)}
-      - "user_email": ${users[0].email if users[0].has_email_address == True else ""}
----
-attachment:
-  variable name: additional_notice[i]
-  name: additional_notice
-  filename: additional_notice
-  skip undefined: True
-  editable: False
-  pdf template file: CXP_Additional_Notice_of_Court_Date.pdf
-  fields:
-      - "filing_county_without_county": ${filing_location.county.upper()}
-      - "user_name": ${users[0].name_full()}
-      - "additional_names": ${alternate_names_list.full_names()}
-      - "new_case_number": ${""}
-      - "user_birth": ${users[0].birthdate}
-      - "user_race": ${users[0].other_race if users[0].race == "Other" else users[0].race}
-      - "user_gender": ${users[0].other_gender if users[0].gender == "Other" else users[0].gender}
-      - "case_number_nineteen": ${qualified_convictions[18].number_for_form}
-      - "case_number_twenty": ${qualified_convictions[19].number_for_form}
-      - "case_number_twentyone": ${qualified_convictions[20].number_for_form}
-      - "case_number_twentytwo": ${qualified_convictions[21].number_for_form}
-      - "case_number_twentythree": ${qualified_convictions[22].number_for_form}
-      - "case_number_twentyfour": ${qualified_convictions[23].number_for_form}
-      - "case_number_twentyfive": ${qualified_convictions[24].number_for_form}
-      - "case_number_twentysix": ${qualified_convictions[25].number_for_form}
-      - "case_number_twentyseven": ${qualified_convictions[26].number_for_form}
-      - "case_number_twentyeight": ${qualified_convictions[27].number_for_form}
-      - "case_number_twentynine": ${qualified_convictions[28].number_for_form}
-      - "case_number_thirty": ${qualified_convictions[29].number_for_form}
-      - "case_number_thirtyone": ${qualified_convictions[30].number_for_form}
-      - "case_number_thirtytwo": ${qualified_convictions[31].number_for_form}
-      - "case_number_thirtythree": ${qualified_convictions[32].number_for_form}
-      - "case_number_thirtyfour": ${qualified_convictions[33].number_for_form}
-      - "case_number_thirtyfive": ${qualified_convictions[34].number_for_form}
-      - "case_number_thirtysix": ${qualified_convictions[35].number_for_form}
----
-attachment:
-  variable name: additional_order[i]
-  name: additional_order
-  filename: additional_order
-  skip undefined: True
-  editable: False
-  pdf template file: CXP_Order_Granting_or_Denying_Motion.pdf
-  fields:
-      - "filing_county_without_county": ${filing_location.county.upper()}
-      - "user_name": ${users[0].name_full()}
-      - "additional_names": ${alternate_names_list.full_names()}
-      - "new_case_number": ${""}
-      - "user_birth": ${users[0].birthdate}
-      - "user_race": ${users[0].other_race if users[0].race == "Other" else users[0].race}
-      - "user_gender": ${users[0].other_gender if users[0].gender == "Other" else users[0].gender}
-      - "case_number_one": ${qualified_convictions[18].number_for_form}
-      - "case_number_two": ${qualified_convictions[19].number_for_form}
-      - "case_number_three": ${qualified_convictions[20].number_for_form}
-      - "case_number_four": ${qualified_convictions[21].number_for_form}
-      - "case_number_five": ${qualified_convictions[22].number_for_form}
-      - "case_number_six": ${qualified_convictions[23].number_for_form}
-      - "case_number_seven": ${qualified_convictions[24].number_for_form}
-      - "case_number_eight": ${qualified_convictions[25].number_for_form}
-      - "case_number_nine": ${qualified_convictions[26].number_for_form}
-      - "case_number_ten": ${qualified_convictions[27].number_for_form}
-      - "case_number_eleven": ${qualified_convictions[28].number_for_form}
-      - "case_number_twelve": ${qualified_convictions[29].number_for_form}
-      - "case_number_thirteen": ${qualified_convictions[30].number_for_form}
-      - "case_number_fourteen": ${qualified_convictions[31].number_for_form}
-      - "case_number_fifteen": ${qualified_convictions[32].number_for_form}
-      - "case_number_sixteen": ${qualified_convictions[33].number_for_form}
-      - "case_number_seventeen": ${qualified_convictions[34].number_for_form}
-      - "case_number_eighteen": ${qualified_convictions[35].number_for_form}
+      - "attorney_number": ${""}
 ---
 id: review screen
 event: review_answers
@@ -1966,14 +1454,10 @@ question: |
 subquestion: |
   Edit your answers below.
 review: 
-  - label: Edit
-    fields:
-      - filing_location.trial_court_index
-      - recompute:
-        - filing_location.county
+  - Edit: filing_county
     button: |
       **Which county are you filing your motion in?**
-      ${end_in_county(filing_location.county)}
+      ${end_in_county(filing_county)}
   - Edit: convictions.revisit
     button: |
       **Convictions: (Edit to change case numbers, dates, and types)**
@@ -1981,63 +1465,14 @@ review:
       % for my_var in convictions:
         * Conviction date: ${ my_var.date }
       % endfor
- # - Edit: hearing_date_check
- #   button: |
- #     **Do you know when your hearing date is?**
- #     ${word(yesno(hearing_date_check))}
- # - Edit: hearing_date
- #   button: |
- #     **Court date:**
- #     ${hearing_date}, ${hearing_time}
- #   show if: hearing_date_check
-  - Edit: cook_district
-    button: |
-      **Which Cook County courthouse will you file in?**
-      % if cook_district == "15":
-      First Municipal District, Daley Center, 50 W. Washington Street, Chicago:
-      % elif cook_district == "16":
-      Second Municipal District, 5600 Old Orchard Road, Skokie
-      % elif cook_district == "17":
-      Third Municipal District, 2121 Euclid Avenue, Rolling Meadows
-      % elif cook_district == "18":
-      Fourth Municipal District, 1500 Maybrook Drive, Maywood
-      % elif cook_district == "19":
-      Fifth Municipal District, 10220 S. 76th Avenue, Bridgeview
-      % elif cook_district == "20":
-      Sixth Municipal District, 16501 South Kedzie Parkway, Markham
-      % elif cook_district == "22":
-      George N. Leighton Criminal Court Building, 2600 S. California Avenue, Chicago
-      % endif
-    show if: end_in_county(filing_location.county).lower() == "cook county"
-  #- Edit: hearing_courtroom
+  #- Edit: states_attorney_address.address
   #  button: |
-  #    **Hearing courtroom:**
-  #    % if hearing_courtroom != "":
-  #    ${hearing_courtroom}
+  #    **State's Attorney's Address:**
+  #    % if states_attorney_address.address == "" and states_attorney_address.unit == "" and states_attorney_address.city == "" and states_attorney_address.zip == "":
+  #    None entered
   #    % else:
-  #    Not entered
+  #    ${states_attorney_address.on_one_line(bare=True)}
   #    % endif
-  #  show if: hearing_date_check
-  - Edit: states_attorney_address.address
-    button: |
-      **State's Attorney's Address:**
-      % if states_attorney_address.address == "" and states_attorney_address.unit == "" and states_attorney_address.city == "" and states_attorney_address.zip == "":
-      None entered
-      % else:
-      ${states_attorney_address.on_one_line(bare=True)}
-      % endif
-  #- Edit: new_number_check
-  #  button: |
-  #    **Did the clerk give you a new case number?**
-  #    % if new_number_check == True:
-  #    Yes, it is ${new_case_number}
-  #    % else:
-  #    No
-  #    % endif
-  - Edit: fee_waiver_check
-    button: |
-      **Do you want to ask the court clerk to waive your fees?**
-      ${word(yesno(fee_waiver_check))}
   - Edit: users[0].name.first
     button: |
       **Your name:**
@@ -2077,12 +1512,9 @@ review:
       ${phone_number_formatted(users[0].phone_number)}
       % elif users[0].phone_number == "" and users[0].has_email_address == True:
       ${users[0].email}
+      % else:
+      None entered
       % endif
-  - Edit: missed_opportunities
-    button: |
-      **What opportunities have you missed because of your convictions?**
-      
-      ${missed_opportunities}
   - Edit: e_signature
     button: |
       **Do you want to add your e-signature to your forms?**
@@ -2093,9 +1525,9 @@ table: convictions.table
 rows: convictions
 columns:
   - Conviction date: |
-      row_item.date if defined("row_item.date") else ""
+      row_item.date
   - Eligible for expungement?: |
-     word(yesno(row_item.qualified)) if defined("row_item.qualified") else ""
+     word(yesno(row_item.qualified))
   - Dates, arrest info, other names, and outcome: |
       action_button_html(url_action(row_item.attr_name("review_conviction")), label="Edit", icon="pencil-alt")
 delete buttons: True
@@ -2154,7 +1586,7 @@ review:
     button: |
       **What name were you convicted under?**
       ${x.alternate_name.name_full()}
-    show if: x.other_name_check == False and x.qualified == True
+    show if: x.qualified == True and x.other_name_check == False
   - Edit: x.same_case_check
     button: |
       **Were you convicted of any additional counts in the same case?**
@@ -2165,7 +1597,7 @@ review:
       ${word(yesno(x.probation_check))}
   - Edit: x.probation_complete
     button: |
-      **Did you complete your probation?**
+      **Did you complete your Court Supervision or Qualified Probation?**
       ${word(yesno(x.probation_complete))}
     show if: x.probation_check
   - Edit: x.sentence_check
@@ -2174,7 +1606,7 @@ review:
       ${word(yesno(x.sentence_check))}
   - Edit: x.conditions_check
     button: |
-      **Have you completed all conditions of your offense?**
+      **Have you completed all the conditions of your conviction?**
       ${word(yesno(x.conditions_check))}
 ---
 id: convictions review screen
@@ -2185,30 +1617,25 @@ subquestion: |
   ${ convictions.table }
   
  
-  % if qualified_count_check < 36:
   ${ convictions.add_action() } 
   
-  % endif
 ---
 #depends on:
 #  - reconsideration_containment
-#This code counts the number of qualified convictions.This is used to determine whether the "additional" templates need to be enabled and whether the Add action in the convictions table should be disabled
+#This code counts the number of qualified convictions. This is used to determine whether the "additional" templates need to be enabled and whether the Add action in the convictions table should be disabled
 reconsider: True
 code: |
-  qualified_count_check = 0
-  amount_to_check = convictions.number_gathered()
-  check_iteration = 0
-  while check_iteration < amount_to_check:
-    if convictions[check_iteration].qualified == True:
-      qualified_count_check += 1
-    check_iteration += 1
-  counting_is_fun = True
+  num_qualified = 0
+  for case in convictions:
+    if case.qualified:
+      num_qualified += 1
+  count_qualified = True
 ---
 #% elif qualified_convictions.number_gathered() < 3:
 #${ convictions.add_action() } 
 ---
 section: Conviction info
-id: convictions review screen
+id: conviction info review screen
 event: section_conviction
 question: |
   Conviction info
@@ -2223,33 +1650,10 @@ review:
     button: |
       **Your birthdate:**
       ${users[0].birthdate}
-  - label: Edit
-    fields:
-      - filing_location.trial_court_index
-      - recompute:
-        - filing_location.county
+  - Edit: filing_county
     button: |
       **Which county are you filing your motion in?**
-      ${end_in_county(filing_location.county)}
-  - Edit: cook_district
-    button: |
-      **Which Cook County courthouse will you file in?**
-      % if cook_district == "15":
-      First Municipal District, Daley Center, 50 W. Washington Street, Chicago:
-      % elif cook_district == "16":
-      Second Municipal District, 5600 Old Orchard Road, Skokie
-      % elif cook_district == "17":
-      Third Municipal District, 2121 Euclid Avenue, Rolling Meadows
-      % elif cook_district == "18":
-      Fourth Municipal District, 1500 Maybrook Drive, Maywood
-      % elif cook_district == "19":
-      Fifth Municipal District, 10220 S. 76th Avenue, Bridgeview
-      % elif cook_district == "20":
-      Sixth Municipal District, 16501 South Kedzie Parkway, Markham
-      % elif cook_district == "22":
-      George N. Leighton Criminal Court Building, 2600 S. California Avenue, Chicago
-      % endif
-    show if: end_in_county(filing_location.county).lower() == "cook county"
+      ${end_in_county(filing_county)}
   - Edit: convictions.revisit
     button: |
       **Convictions: (Edit to change case numbers, dates, and types)**
@@ -2257,92 +1661,12 @@ review:
       % for my_var in convictions:
         * Conviction date: ${ my_var.date }
       % endfor
-  - Edit: missed_opportunities
-    button: |
-      **What opportunities have you missed because of your convictions?**
-      
-      ${missed_opportunities}
----
-section: Notice
-id: notice review screen
-event: section_notice
-question: |
-  Notice
-subquestion: |
-  Edit your answers below.
-review:
-  #- Edit: hearing_date_check
-  #  button: |
-  #    **Do you know when your hearing date is?**
-  #    ${word(yesno(hearing_date_check))}
-  #- Edit: hearing_date
-  #  button: |
-  #    **Court date:**
-  #    ${hearing_date}, ${hearing_time}
-  #  show if: hearing_date_check
-  - Edit: cook_district
-    button: |
-      **Which Cook County courthouse will you file in?**
-      % if cook_district == "15":
-      First Municipal District, Daley Center, 50 W. Washington Street, Chicago:
-      % elif cook_district == "16":
-      Second Municipal District, 5600 Old Orchard Road, Skokie
-      % elif cook_district == "17":
-      Third Municipal District, 2121 Euclid Avenue, Rolling Meadows
-      % elif cook_district == "18":
-      Fourth Municipal District, 1500 Maybrook Drive, Maywood
-      % elif cook_district == "19":
-      Fifth Municipal District, 10220 S. 76th Avenue, Bridgeview
-      % elif cook_district == "20":
-      Sixth Municipal District, 16501 South Kedzie Parkway, Markham
-      % elif cook_district == "22":
-      George N. Leighton Criminal Court Building, 2600 S. California Avenue, Chicago
-      % endif
-    show if: end_in_county(filing_location.county).lower() == "cook county"
-  #- Edit: hearing_courtroom
-  #  button: |
-  #    **Hearing courtroom:**
-  #    % if hearing_courtroom != "":
-  #    ${hearing_courtroom}
-  #    % else:
-  #    Not entered
-  #    % endif
-  #  show if: hearing_date_check
-  - Edit: states_attorney_address.address
-    button: |
-      **State's Attorney's Address:**
-      % if states_attorney_address.address == "" and states_attorney_address.unit == "" and states_attorney_address.city == "" and states_attorney_address.zip == "":
-      None entered
-      % else:
-      ${states_attorney_address.on_one_line(bare=True)}
-      % endif
----
-section: Filing
-id: filing review screen
-event: section_filing
-question: |
-  Filing
-subquestion: |
-  Edit your answers below.
-review:
-  #- Edit: new_number_check
-  #  button: |
-  #    **Did the clerk give you a new case number?**
-  #    % if new_number_check == True:
-  #    Yes, it is ${new_case_number}
-  #    % else:
-  #    No
-  #    % endif
-  - Edit: fee_waiver_check
-    button: |
-      **Do you want to ask the court clerk to waive your fees?**
-      ${word(yesno(fee_waiver_check))}
 ---
 section: About you
 id: user review screen
 event: section_about_you
 question: |
-  Filing
+  About you
 subquestion: |
   Edit your answers below.
 review:
@@ -2385,12 +1709,9 @@ review:
       ${phone_number_formatted(users[0].phone_number)}
       % elif users[0].phone_number == "" and users[0].has_email_address == True:
       ${users[0].email}
+      % else:
+      None entered
       % endif
-  - Edit: missed_opportunities
-    button: |
-      **What opportunities have you missed because of your convictions?**
-      
-      ${missed_opportunities}
   - Edit: e_signature
     button: |
       **Do you want to add your e-signature to your forms?**
