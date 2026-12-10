@@ -34,7 +34,7 @@ sections:
   - section_intro: Start
   - section_conviction: Conviction info
   - section_about_you: About you
-  - section_download: Download  
+  - section_download: Download
 ---
 # interview order block
 mandatory: True
@@ -186,25 +186,6 @@ code: |
         
   #This variable is used to keep track of whether a conviction qualifies for expungement. For reasons discussed in the code block that defines it, this variable is not defined by the gather code block.
   convictions[i].qualified
-  #reconsideration_containment = False
-  #count_qualified
-  #if num_qualified > 1:
-  #  max_conviction_note
-  #  convictions.there_is_another = False
-  
-  #The templates max out at 36 qualified convictions, but unqualified convictions don't appear on the forms at all. Therefore, we can allow the user to enter more than 36 convictions if some of the first 36 do not qualify. This calculation isn't necessary until the user enters a 36th conviction. At that point, at the end of each iteration through the gather loop this code runs a check to see if there have been 36 qualified convictions entered.
-  if i >= 35:
-    #quick_qualify_count tracks how many convictions qualify, quick_cycle_fun increments with each iteration of the while loop. The while loop stops once it has checked every conviction entered prior to the current one.
-    quick_qualify_count = 0
-    quick_cycle_fun = 0
-    while quick_cycle_fun <= i:
-      if convictions[quick_cycle_fun].qualified == True:
-        quick_qualify_count += 1
-      quick_cycle_fun += 1
-     #This if statement ends the iterations of the gather loop if there have been 36 qualified convictions entered.
-    #if quick_qualify_count >= 36:
-    #  max_conviction_note
-    #  convictions.there_is_another = False
   
   convictions[i].complete = True
 ---
@@ -392,7 +373,7 @@ subquestion: |
   
   * Convictions that did not involve cannabis,
   * Arrests that did not end in a conviction, 
-  * Class 3, Class 2, Class 1, or Class X cannabis convictions, and
+  * Class 3, Class 2, Class 1, or Class X cannabis convictions, or
   * Cases from another state or from federal court.
   
   You may be able to expunge other criminal records with ILAO's [**Expunge or seal criminal records Easy Form**](https://www.illinoislegalaid.org/node/30976).
@@ -547,7 +528,7 @@ fields:
 id: same case multiple convictions disqualification
 continue button field: convictions[i].same_case_dq
 question: |
-  ${convictions[i].date} not eligible
+  ${convictions[i].date} conviction not eligible
 subquestion: |
   Since you were convicted in the same case on a separate count that is not eligible to be vacated, the court will not vacate and expunge this conviction.
   
@@ -618,7 +599,7 @@ subquestion: |
   Click **Back** if you made a mistake. Click **Next** if you would like to expunge another conviction or expunge the convictions you have already entered.
   % endif
 ---
-id: active sentence disqualfication
+id: active sentence disqualification
 continue button field: convictions[i].sentence_dq
 question: |
   ${convictions[i].date} conviction not eligible
@@ -665,7 +646,7 @@ id: conviction case number
 question: |
   What is the court case number of your ${convictions[i].date} conviction?
 subquestion: |
-  % if end_in_county(filing_county).lower() == "cook county":
+  % if filing_county == "Cook":
   If there is a municipal case number, you should enter that as well. Not all cases will have a municipal case number.
   
   % if convictions[i].type == "felony":
@@ -680,7 +661,9 @@ fields:
   - Case number: convictions[i].case_number
     maxlength: 20
   - Municipal number: convictions[i].municipal_number
-    show if: end_in_county(filing_county).lower() == "cook county"
+    show if:
+      code: |
+        filing_county == "Cook"
     maxlength: 20
     help: |
       Not all cases have a municipal number.
@@ -736,11 +719,11 @@ content: |
   This can be found on your RAP sheet.
   
   % if filing_county == "Cook":
-  Below, you can see an example of a Chicago Police RAP sheet and a Cook County court disposition and. Your RAP sheet and court records may look different.
+  Below, you can see an example of a Chicago Police RAP sheet and a Cook County court disposition. Your RAP sheet and court records may look different.
   
   [FILE canex_example_cook.png, 100%, Cook County court disposition and Chicago Police RAP sheet showing arresting agency.]
   % else:
-  Below, you can see an example of an Illinois State Police RAP sheet and a court disposition and. Your RAP sheet and court records may look different.
+  Below, you can see an example of an Illinois State Police RAP sheet and a court disposition. Your RAP sheet and court records may look different.
   
   [FILE canex_example_il.png, 100%, Court disposition and Illinois state police RAP sheet showing arresting agency.]
   % endif
@@ -785,14 +768,6 @@ content: |
   For this question, you should enter your current legal name.
   
   You can list other names you were convicted under on another screen.
----
-id: need a name list check
-question: |
-  Were you convicted under a name other than ${users[0].name_full()} for any of your convictions?
-field: need_a_name_list_check
-choices:
-  - Yes, I was convicted under multiple names.: True
-  - No, I was only convicted under the name ${users[0].name_full()}.: False
 ---
 sets:
   - convictions[i].other_name_check
@@ -1145,7 +1120,7 @@ code: |
 #This code block runs at the end of the interview, generating variables used in the templates.
 reconsider: True
 code: |
-  #There are fields in a template where the user enters how much time has passed since their most recent conviction and their age upon their most recent arrest. arrest_time_storage and conviction_time_storage will be used to calculate that. these initial values are intended to get replaced by values based on the arrest and conviction dates from the qualified_convictions list.
+  #There are fields in a template where the user enters how much time has passed since their most recent conviction and their age upon their most recent arrest. arrest_time_storage and conviction_time_storage will be used to calculate that. These initial values are intended to get replaced by values based on the arrest and conviction dates from the qualified_convictions list.
   arrest_time_storage = date_difference(starting=users[0].birthdate, ending=users[0].birthdate)
   conviction_time_storage = date_difference(starting='1/1/1901', ending=today())
   #There are checkboxes to mark whether any of the convictions are a misdemeanor or a felony. These variables start as False, but will be set to true if any of the convictions are a misdemeanor or a felony, respectively.
@@ -1171,7 +1146,7 @@ code: |
     elif person.type == "felony":
       any_felonies = True
     #number_for_form is a variable that contains either just the case number or the case number & municipal number presented cleanly. As of this writing--Nov 6 2023--we are planning to check in with a SME on the language we use here.
-    if person.municipal_number == "":
+    if filing_county != "Cook" or person.municipal_number == "":
       person.number_for_form = person.case_number
     elif person.municipal_number != "":
       #person.number_for_form = "Case: "
@@ -1233,8 +1208,6 @@ content: |
   
   [Illinois Legal Aid Online](https://www.illinoislegalaid.org)
 ---
-#Reminder: set up two orders if more than 18 convictions
----
 objects:
   - instructions: ALDocument.using(title="Instructions", filename="instructions.pdf", has_addendum=False)
   - motion: ALDocument.using(title="Motion to vacate and expunge", filename="motion_to_vacate.pdf", has_addendum=False)
@@ -1256,6 +1229,7 @@ code: |
   instructions.enabled = True
   motion.enabled = True
   #Notice enabled is set to False because the form was removed from the suite. The other code is kept so that old answer sets can still be used.
+  notice.enabled = False
   list_bundle.enabled = True
   order_bundle.enabled = True
   additional_order.enabled = False
@@ -1408,8 +1382,8 @@ code: |
       case.index_for_additional = index
       case.additional_convictions.enabled = True
       elements_for_list_bundle.append(case.additional_convictions)
-    list_bundle.elements = elements_for_list_bundle
-    order_bundle.elements = elements_for_order_bundle
+  list_bundle.elements = elements_for_list_bundle
+  order_bundle.elements = elements_for_order_bundle
   refresh_bundles = True
 ---
 generic object: ALIndividual
@@ -1612,7 +1586,7 @@ review:
     button: |
       **What name were you convicted under?**
       ${x.alternate_name.name_full()}
-    show if: x.other_name_check == False and x.qualified == True
+    show if: x.qualified == True and x.other_name_check == False
   - Edit: x.same_case_check
     button: |
       **Were you convicted of any additional counts in the same case?**
@@ -1623,7 +1597,7 @@ review:
       ${word(yesno(x.probation_check))}
   - Edit: x.probation_complete
     button: |
-      **Did you complete your probation?**
+      **Did you complete your Court Supervision or Qualified Probation?**
       ${word(yesno(x.probation_complete))}
     show if: x.probation_check
   - Edit: x.sentence_check
@@ -1661,7 +1635,7 @@ code: |
 #${ convictions.add_action() } 
 ---
 section: Conviction info
-id: convictions review screen
+id: conviction info review screen
 event: section_conviction
 question: |
   Conviction info
